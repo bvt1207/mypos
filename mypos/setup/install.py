@@ -1,7 +1,7 @@
 """Thiết lập app MYPOS khi cài mới / sau mỗi lần migrate (hooks.after_install, hooks.after_migrate).
 
 Cài mới: `bench install-app` KHÔNG chạy patch (đánh dấu mọi patch là đã chạy), nên mọi thiết lập bắt buộc nằm ở đây.
-DocType, Workspace, Sidebar, Desktop Icon đến từ file JSON của app; Custom Field / Property Setter / Role từ fixtures.
+DocType, Workspace, Sidebar, Dock đến từ file JSON của app; Custom Field / Property Setter / Role từ fixtures.
 Quyền DocType của 3 role MYPOS: mypos/setup/roles.py (PERMS là nguồn chuẩn).
 """
 

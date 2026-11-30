@@ -60,11 +60,14 @@ pos/             frontend React + TypeScript (Vite) -> build ra mypos/public/{po
 mypos/           package Python: hooks.py, setup/ (role + quyền), fixtures/, www/, public/, selfcheck/
 mypos/mypos/     module "MYPOS": api/, doctype/ (MYPOS Menu, Option Group, Buzzer, Order QR, Banner + hook POS Invoice / ca / POS Profile),
                  workspace/, sidebar/
+mypos/dock/      Dock "mypos" (rail trái Desk)
 ```
 
 ## Status
 
-Phiên bản **0.3.0**: tồn khả dụng trên `/pos` theo kho của POS Profile (món Product Bundle hiện số ly tối đa theo định mức), chặn bán vượt
+Phiên bản **0.3.1**: thêm Dock "mypos" (nút MYPOS trên rail trái của Desk Frappe 16.61, mở Sidebar MYPOS lọc theo role), bỏ Desktop Icon
+(chế độ lưới icon Frappe đang loại bỏ); nâng cấp từ 0.3.0: migrate + clear-cache, xóa tay `apps/mypos/mypos/desktop_icon/` trên bench cũ.
+Bản 0.3.0: tồn khả dụng trên `/pos` theo kho của POS Profile (món Product Bundle hiện số ly tối đa theo định mức), chặn bán vượt
 tồn ở server (đơn nháp giữ chỗ, hai thu ngân cùng bán món cuối chỉ một đơn thành công), cờ "Gửi pha chế" trên dòng MYPOS Menu (màn Pha chế
 chỉ hiện món cần pha chế; món cũ mặc định = 1). Nâng cấp từ 0.2.x: xem [CHANGELOG.md](CHANGELOG.md) mục "Nâng cấp" (migrate, `npm run build`,
 `bench build --app mypos`, restart). Chạy trên Frappe / ERPNext 16.61.0; bộ selfcheck **31/31 PASS** trên site mới (`docs/testing.md`).

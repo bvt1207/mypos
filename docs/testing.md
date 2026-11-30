@@ -18,10 +18,10 @@ Quy ước mỗi script:
 | Điều kiện nền (chỉ đọc) | `prereq_check.check_prereq` | Không |
 | **Chỉ đọc** | `apps_screen_check.check_apps_screen` (user có sẵn; thiếu user cho role → SKIP role đó) | Không |
 | | `sidebar_check.check_sidebar` (gồm thứ tự Admin, Manager, Cashier, Kitchen) | Không |
-| | `desktop_icon_check.check_desktop_icons` (chế độ Apps: SKIP phần DB) | Không |
 | | `workspace_shortcut_check.check_workspace_shortcuts` | Không |
 | **Ghi, chỉ user tạm** | `apps_screen_roles_check.check_apps_screen_roles` (ô MYPOS + điểm đến theo từng role) | Không |
 | | `kitchen_desk_check.check_kitchen_desk` (KITCHEN vào Desk, chặn API bán hàng) | Không |
+| | `dock_check.check_dock` (0.3.1: Dock "mypos" khớp file, rail + Sidebar MYPOS theo từng role) | Không |
 | | `remove_api_key_patch_check.check_remove_api_key_patch` (patch xóa field SePay cũ: sạch sau migrate, chạy lại không lỗi, giả lập site cũ) | Không (tạo / xóa cột tạm trên Branch) |
 | **Ghi, quán thử** (tự dựng nếu không truyền tham số) | `branch_profile_check.check_branch_profile` | Quán thử |
 | | `walk_in_customer_check.check_walk_in_customer` | Quán thử |
@@ -48,8 +48,8 @@ Quy ước mỗi script:
 | | `bundle_capacity_check.check_bundle_capacity` (số ly bundle = min nguyên liệu, theo từng size, "Hết: …") | Quán thử + tồn tạm |
 | Công cụ | `test_shop.zz_test_shop` (dựng / dọn / liệt kê quán thử), `check_everything.check_everything` (chạy gộp) | — |
 
-Tổng: 1 điều kiện nền + 4 chỉ đọc + 3 ghi không cần quán + 23 ghi quán thử = 31 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
-`remove_api_key_patch_check`; 0.3.0: thêm 6 test tồn kho / Gửi pha chế).
+Tổng: 1 điều kiện nền + 3 chỉ đọc + 4 ghi không cần quán + 23 ghi quán thử = 31 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
+`remove_api_key_patch_check`; 0.3.0: thêm 6 test tồn kho / Gửi pha chế; 0.3.1: `desktop_icon_check` → `dock_check`).
 
 Tồn tạm (`stock_fixture.zz_stock_fixture`): món `ZZTEST-*-<mã>` quản lý tồn + Bin ở kho của POS Profile thử, ghi thẳng `Bin.actual_qty`
 (KHÔNG tạo Stock Entry / sổ kho / bút toán), Product Bundle tạm; dọn Bin + Product Bundle trước khi dọn quán thử. `zz_test_shop("list")`
@@ -130,10 +130,10 @@ Dữ liệu ghi trong console không tự commit; các script tự commit / roll
 | `check_prereq` | THIẾU (ít nhất POS Settings Invoice Type; chưa Setup Wizard → Company...) | ĐỦ điều kiện nền |
 | `check_apps_screen` | PASS phần hook / Administrator / Guest; SKIP role chưa có user | PASS |
 | `check_sidebar` | PASS (gồm thứ tự) | PASS |
-| `check_desktop_icons` | PASS phần file, SKIP phần DB (chế độ Apps) | như trái |
 | `check_workspace_shortcuts` | PASS | PASS |
 | `check_apps_screen_roles` | PASS (user tạm, không cần dữ liệu) | PASS |
 | `check_kitchen_desk` | PASS | PASS |
+| `check_dock` | PASS (user tạm, không cần dữ liệu) | PASS |
 | 23 test quán thử | SKIP: "Thiếu điều kiện nền: ..." | PASS (mục cần SePay / Loyalty có thể in SKIP riêng) |
 
 **Đã chạy trên bench thật (2026-11-27):** frappe / erpnext 16.61.0, một site mới (Setup Wizard Vietnam / VND, POS Settings

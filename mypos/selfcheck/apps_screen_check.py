@@ -9,7 +9,7 @@ def check_apps_screen():
 	Kiểm cho từng user (frappe.set_user tạm, cuối hàm trả lại user cũ):
 	- `has_app_permission()` đúng theo role; `frappe.apps.get_apps()` có đúng MỘT ô "mypos" (hoặc không có ô nào);
 	- `frappe.boot.get_app_data()`: mục mypos `on_apps_screen` đúng, `app_route` trống (để client đi theo landing ladder);
-	- điểm đến khi bấm ô (server mô phỏng `app_landing_route`: app không có Dock -> mục đầu tiên của Sidebar "MYPOS" đã lọc
+	- điểm đến khi bấm ô (server mô phỏng `app_landing_route`: mục Dock đầu tiên = Sidebar "MYPOS" -> mục đầu tiên của Sidebar "MYPOS" đã lọc
 	  theo quyền, `get_module_landing_route`) = workspace đầu tiên trong Sidebar mà user được xem.
 	"""
 	import os

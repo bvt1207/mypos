@@ -20,7 +20,7 @@ mypos/                      gốc app (gốc repo GitHub)
     ├── hooks.py, modules.txt ("MYPOS"), patches.txt, permissions.py (ô MYPOS trên màn Apps)
     ├── setup/              install.py (after_install, after_migrate), roles.py (PERMS: nguồn chuẩn quyền)
     ├── fixtures/           custom_field.json, property_setter.json, role.json
-    ├── desktop_icon/       4 Desktop Icon
+    ├── dock/mypos/         Dock "mypos" (rail trái Desk, Frappe 16.61; thay Desktop Icon đã bỏ ở 0.3.1)
     ├── public/             js/ (form Desk), images/, pos/ + order/ (output build, không commit)
     ├── www/                pos.html/.py (/pos/*), mypos_order.html/.py (/order/<token>)
     ├── selfcheck/          script tự kiểm (docs/testing.md)
@@ -57,6 +57,6 @@ mypos/                      gốc app (gốc repo GitHub)
 | [order_status.md](rules/order_status.md) | Màn theo dõi đơn `/pos/status` (treo TV) |
 | [realtime.md](rules/realtime.md) | Phiên bản thay đổi theo POS Profile, realtime socket.io |
 | [stock.md](rules/stock.md) | Tồn khả dụng trên /pos, chặn bán vượt tồn, cờ "Gửi pha chế" (0.3.0) |
-| [workspace.md](rules/workspace.md) | Workspace / Sidebar / Desktop Icon |
+| [workspace.md](rules/workspace.md) | Workspace / Sidebar / Dock |
 
 Ghi chú: các file `rules/` giữ lịch sử quyết định theo ngày và mã commit của repo phát triển gốc; mã commit đó không có trong repo này.

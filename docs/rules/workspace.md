@@ -1,7 +1,7 @@
-# Module Rules: Workspace / Sidebar / Desktop Icon — MYPOS
+# Module Rules: Workspace / Sidebar / Dock — MYPOS
 
 > Paths: `mypos/mypos/workspace/` (4 workspace), `mypos/mypos/sidebar/mypos/mypos.json` (Sidebar "MYPOS"),
-> `mypos/desktop_icon/mypos_*.json` (4 Desktop Icon). Không dùng fixture cho Workspace: file JSON chuẩn của module (`standard: 1`)
+> `mypos/dock/mypos/mypos.json` (Dock "mypos", từ 0.3.1; Desktop Icon đã bỏ). Không dùng fixture cho Workspace: file JSON chuẩn của module (`standard: 1`)
 > được Frappe nạp khi install / migrate.
 
 ## 1. Phiên bản Frappe
@@ -59,39 +59,29 @@ Số dòng sau migrate: Workspace Link Cashier 3 / Kitchen 0 / Manager 15 / Admi
   - Mục tiêu: sidebar MYPOS chỉ có 4 mục workspace (thấy theo role), không có mục DocType lẻ (MYPOS Option Group / Order QR / Menu).
     Kiểm: `mypos.selfcheck.sidebar_check.check_sidebar` + kiểm tay 4 tài khoản (`deploy.md` §5). Dự phòng khi 16.61 vẫn sinh mục thừa
     hoặc không nạp Sidebar: `deploy.md` §5.2.
-- **Desktop Icon** — file `mypos/desktop_icon/<scrub(label)>.json` (cấp package, `apps/mypos/mypos/desktop_icon/`), 4 file:
-
-  | name = label | icon_type | link_type | link | roles |
-  |---|---|---|---|---|
-  | MYPOS Cashier | App | External | `/desk/mypos-cashier` | POS CASHIER, System Manager |
-  | MYPOS Kitchen | App | External | `/pos/kitchen` | POS KITCHEN, System Manager |
-  | MYPOS Manager | App | External | `/desk/mypos-manager` | POS MANAGER, System Manager |
-  | MYPOS Admin | App | External | `/desk/mypos-admin` | System Manager |
-
-  Chung: `app` "mypos", `standard` 1, `bg_color` gray, `restrict_removal` 0, `hidden` 0, `logo_url` `/assets/mypos/images/logo.svg`.
-  Không dùng `sidebar` / `link_to` / `parent_icon` (không trỏ tới bản ghi `Workspace Sidebar` nào — DocType đó ở 16.61 chỉ còn là kho
-  lưu cho bước chuyển đổi sidebar). Desktop Icon không có field `module`.
-  - **Nạp (Frappe 16.61, đã đối chiếu mã trên bench mới):** `frappe/model/sync.py` gọi `import_desktop_icon_fixtures(app_name, force)` khi
-    migrate (KHÔNG qua `IMPORTABLE_DOCTYPES`); hàm đọc `get_app_level_files("desktop_icon", app)` =
-    `frappe.get_app_path(app) + "/desktop_icon"` = `apps/mypos/mypos/desktop_icon/` (đúng chỗ app đang để) và `import_file_by_path`
-    từng file (`import_doc` đặt `ignore_links`).
-  - **Chỉ nạp ở chế độ lưới icon:** `is_desktop_icons_page()` = `Desktop Settings.desktop_page == "Desktop Icons"`
-    (`frappe/desk/doctype/desktop_settings/desktop_settings.py`, Single DocType; mặc định **"Apps"** khi cài mới). Site ở chế độ Apps
-    không có dòng Desktop Icon nào (kể cả của MYPOS); `/desk` vẽ màn Apps từ hook `add_to_apps_screen` (`frappe/apps.py::get_apps`).
-    - Kiểm (chỉ đọc): `bench --site <site> execute frappe.desk.doctype.desktop_settings.desktop_settings.get_desktop_page`.
-    - Bật lưới icon: Desk → **Desktop Settings** → Desktop Page = "Desktop Icons" → Save. `on_update` xóa cache và enqueue
-      `seed_desktop_icons` (sinh icon cho app + mọi workspace public, rồi `import_desktop_icon_fixtures()`), cần worker chạy.
-      Nạp lại icon của app bất kỳ lúc nào ở chế độ này: `bench --site <site> sync-desktop-icons`. Chuyển về "Apps" không xóa dòng icon nào.
-    - Frappe ghi chế độ lưới icon là bề mặt **đang bị loại bỏ** (`frappe/desk/RETIRING.md`): khi bỏ, Desktop Icon, `desktop_icon/` cấp
-      app và Workspace Sidebar bị xóa cùng đợt; mọi site về màn Apps.
-  - **Quy tắc hiển thị ở chế độ lưới (`is_icon_permitted`)**: module của icon phải hiển thị; icon có `roles` → user phải có ít nhất một role;
-    `icon_type` "App" → `_has_app_permission` (app không khai `add_to_apps_screen` → True). Vì vậy 4 icon "App" của MYPOS lọc đúng theo
-    `roles`. Mẫu của ERPNext 16.61: 1 icon "App" / app (`erpnext.json`: External `/app/home`, hidden), 1 icon "Folder", còn lại icon "Link"
-    (`link_type` Workspace Sidebar, `link_to` = tên workspace, `parent_icon` = Folder). MYPOS giữ 4 icon "App" + External (role riêng
-    từng icon, Kitchen mở thẳng `/pos/kitchen`); không trỏ Workspace Sidebar.
-  - Icon tự sinh khi bật lưới icon (`create_desktop_icons_from_workspace`): mỗi workspace public một icon "Link" tên = tên workspace, chỉ khi chưa
-    có icon "Link" cùng nhãn. Tên trùng 4 icon của app → `seed_desktop_icons` sinh trước rồi `import_desktop_icon_fixtures` nạp file của app
-    (`import_doc` xóa bản cũ cùng tên rồi chèn) → kết quả là icon của app. [Inference, đọc mã; chưa chạy thử ở chế độ lưới]
+- **Dock "mypos" (rail trái của Desk, từ 0.3.1)** — đã đọc mã Frappe 16.61 trên bench (`frappe/desk/doctype/dock/dock.py`, `boot.py`,
+  `model/sync.py`, `public/js/frappe/ui/sidebar/sidebar.js`):
+  - File `mypos/dock/mypos/mypos.json` ở **gốc package** (`<app>/dock/<app>/<app>.json`, không nằm trong module): `doctype` Dock, `name` =
+    `app` = "mypos", `standard` 1, `user` "", không `mount_on`, MỘT dòng `{link_type: Sidebar, link_to: MYPOS, title: MYPOS,
+    icon: storefront-soft}` (icon có sẵn trong bộ icon của ERPNext; Dock standard bắt buộc dòng có icon + title, `dock.py` `validate_added_rows`).
+  - Nạp: `sync_for` duyệt `APP_ROOTED_DOCTYPES = [dock, sidebar]` ở gốc app (`sync.py`) khi migrate và install-app (`installer.py` gọi
+    `sync_for`); `Dock.validate_app_content` cho phép ghi khi có cờ in_install / in_migrate / in_import. Xóa file → migrate xóa record
+    standard mồ côi (`remove_orphan_entities`, "Dock": standard 1).
+  - App không ship Dock thì không có rail (header hiện bộ chuyển thay rail) — đó là lý do trước 0.3.1 MYPOS không có trên rail.
+  - **Lọc:** cả dock của app bị bỏ (`app_data.dock = []`) khi `has_app_permission()` = False. Dòng `Sidebar` chỉ lọc "module bị chặn"
+    (`dock.is_reachable` → `utils/modules.is_module_visible`), **không lọc role**; dòng `Workspace` lọc theo `Workspace.roles`; dòng `URL`
+    không lọc gì. Vì vậy chọn phương án A (quyết định chủ dự án 2026-11-30): một dòng Sidebar, phân quyền nằm ở 4 mục Workspace của Sidebar.
+  - Bấm nút rail → `module_landing_route("MYPOS")` = mục đầu tiên của Sidebar đã lọc quyền (cùng điểm đến với ô trên màn Apps).
+  - Site / user có thể tự xếp dock (Manage Dock, record `standard` 0) — chỉ đè thứ tự / ẩn hiện, không bị migrate xóa.
+  - Kiểm: `mypos.selfcheck.dock_check.check_dock` (user tạm từng role).
+- **Mục DocType trong Sidebar — KHÔNG thêm** (quyết định 2026-11-30): mục DocType chỉ lọc theo quyền Read (`desk/utils.py::is_item_allowed`),
+  không theo role; POS CASHIER và POS KITCHEN có Read trên MYPOS Menu / MYPOS Buzzer / MYPOS Option Group (`roles.md` §2) nên sẽ thấy.
+  Các DocType này (và Branch) ở card của workspace MYPOS Manager / MYPOS Admin (lọc bằng `Workspace.roles`). Mục URL cũng không lọc
+  (`is_item_allowed` trả True cho url) → không đưa `/pos` vào Sidebar / Dock; dùng shortcut trong workspace theo role.
+- **Desktop Icon — đã bỏ (0.3.1):** chỉ nạp khi Desktop Settings → Desktop Page = "Desktop Icons" (`desktop_icon.py::import_desktop_icon_fixtures`,
+  mặc định "Apps"), Frappe đang loại bỏ chế độ này (`frappe/desk/RETIRING.md`). Đã xóa `mypos/desktop_icon/` + `desktop_icon_check`.
+  Site từng bật lưới icon: migrate tự xóa Desktop Icon standard của app có file đã mất (`sync.py::remove_orphan_entities`, `APP_LEVEL_ENTITIES`)
+  → không cần patch. local.com (2026-11-30): 0 dòng Desktop Icon.
 - **Ô MYPOS trên màn Apps (chế độ mặc định, cách hiển thị chính)** — ĐÃ TEST PASS 2026-11-27 (`apps_screen_check`, `apps_screen_roles_check`,
   `sidebar_check`) — hook `add_to_apps_screen` trong `mypos/hooks.py`:
   `name` "mypos", `title` "MYPOS", `logo` `/assets/mypos/images/logo.svg` (file `mypos/public/images/logo.svg`),
@@ -99,7 +89,7 @@ Số dòng sau migrate: Workspace Link Cashier 3 / Kitchen 0 / Manager 15 / Admi
   hoặc là Administrator; Guest → False). **Không khai `route`** (đã đối chiếu mã Frappe 16.61):
   - `frappe.apps.get_apps` / `frappe.boot.get_app_data` chỉ chép `route` tĩnh của hook (một giá trị cho mọi user).
   - Màn Apps (`desk/page/desktop/desktop.js`) tính điểm đến bằng `sidebar.app_landing_route(app)`: route ngoài `/desk` → mở route đó;
-    không có → mục Dock đầu tiên (app không ship Dock) → `module_landing_route` của Sidebar đầu tiên của app = mục đầu tiên của Sidebar
+    không có → mục Dock đầu tiên có route `/desk` (dòng Sidebar "MYPOS") → `module_landing_route("MYPOS")` = mục đầu tiên của Sidebar
     "MYPOS" **đã lọc theo quyền** (`resolve_sidebar` → `filter_sidebar_items` → `is_item_allowed`).
   - Lọc mục Workspace (đã đọc mã 16.61): `frappe/desk/utils.py::is_item_allowed` → mục Workspace hiện khi tên nằm trong
     `allowed_workspaces` = `get_workspaces()` → `Workspace.is_permitted`: module MYPOS hiển thị với user VÀ (workspace không có `roles`
@@ -118,7 +108,6 @@ Số dòng sau migrate: Workspace Link Cashier 3 / Kitchen 0 / Manager 15 / Admi
   - Ô chỉ hiện khi `has_permission` đúng (`on_apps_screen`); app không có setup wizard nên không bị lọc theo setup wizard.
   - Kiểm: `apps_screen_check.check_apps_screen` (chỉ đọc, user có sẵn) và `apps_screen_roles_check.check_apps_screen_roles`
     (user tạm từng role, đúng bảng trên).
-  - Kiểm: `mypos.selfcheck.desktop_icon_check.check_desktop_icons` (in chế độ; ở chế độ Apps chỉ kiểm file, SKIP phần DB).
 
 ## 3. Quy tắc khi sửa JSON workspace
 

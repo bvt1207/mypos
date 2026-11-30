@@ -126,13 +126,14 @@ Mỗi role phải có quyền **Read ít nhất một DocType module `MYPOS`** (
 thì user không phải Administrator mới vào được các workspace MYPOS của module (`allowed_modules`).
 Chữ module phải khớp chính xác `MYPOS` (`docs/code-standards.md` §1).
 
-## 5. Workspace / Desktop Icon / Workspace Sidebar
+## 5. Workspace / Sidebar / Dock
 
 **Đảo quyết định 2026-11-12 (`roles: []`) — chủ dự án duyệt 2026-11-25, ĐÃ TEST PASS (`8f2e389`):** mỗi vai trò có workspace riêng, giới hạn bằng
 `Workspace.roles`; mọi workspace giới hạn role kèm thêm `System Manager` để System Manager / Administrator luôn thấy tất cả mà không cần
-role POS. Desktop Icon cũng có `roles` tương ứng. Chi tiết, route, sidebar: `workspace.md` §7.
+role POS. Sidebar "MYPOS" chỉ gồm 4 mục Workspace (lọc theo `roles` này); Dock "mypos" có một dòng Sidebar (không lọc role, chỉ bị bỏ
+khi `has_app_permission` = False). Desktop Icon đã bỏ (0.3.1). Chi tiết: `workspace.md` §2.
 
-| Workspace / Desktop Icon | roles |
+| Workspace | roles |
 |---|---|
 | MYPOS Cashier | POS CASHIER, System Manager |
 | MYPOS Kitchen | POS KITCHEN, System Manager |

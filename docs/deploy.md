@@ -124,11 +124,13 @@ Màn chỉ đọc cho khách nhìn: "Đang chuẩn bị" / "Sẵn sàng nhận m
 bench --site <site> execute mypos.selfcheck.sidebar_check.check_sidebar
 bench --site <site> execute mypos.selfcheck.apps_screen_check.check_apps_screen
 bench --site <site> execute mypos.selfcheck.apps_screen_roles_check.check_apps_screen_roles
-bench --site <site> execute mypos.selfcheck.desktop_icon_check.check_desktop_icons
+bench --site <site> execute mypos.selfcheck.dock_check.check_dock
 bench --site <site> execute mypos.selfcheck.workspace_shortcut_check.check_workspace_shortcuts
 ```
 
 Kiểm tay (mỗi tài khoản: cửa sổ ẩn danh, đăng nhập lại; user test KHÔNG có role `Workspace Manager`):
+
+Từ 0.3.1 mỗi tài khoản có role POS thấy thêm rail trái (Dock) với MỘT nút "MYPOS" (bấm → cùng điểm đến với ô trên màn Apps).
 
 | Tài khoản | Màn Apps: ô MYPOS → điểm đến | Sidebar MYPOS | PASS / FAIL |
 |---|---|---|---|
@@ -136,7 +138,7 @@ Kiểm tay (mỗi tài khoản: cửa sổ ẩn danh, đăng nhập lại; user 
 | POS MANAGER | `/desk/mypos-manager` | chỉ Manager | |
 | POS CASHIER | `/desk/mypos-cashier` | chỉ Cashier | |
 | POS KITCHEN | `/desk/mypos-kitchen` | chỉ Kitchen | |
-| Không role POS | không có ô MYPOS | không thấy sidebar MYPOS | |
+| Không role POS | không có ô MYPOS, không có rail MYPOS | không thấy sidebar MYPOS | |
 
 Mục thừa cần để ý: MYPOS Option Group, MYPOS Order QR, MYPOS Menu (hoặc DocType bất kỳ) xuất hiện trực tiếp trong sidebar MYPOS.
 

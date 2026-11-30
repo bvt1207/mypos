@@ -40,7 +40,7 @@ Rồi copy `package-lock.json` mới về repo và commit (lock sinh trên Linux
 | Module Def "MYPOS", 8 DocType `MYPOS *` | `modules.txt` + JSON trong `mypos/mypos/doctype/` |
 | 35 Custom Field (POS Invoice, POS Invoice Item, POS Profile, Branch, Customer.mobile_number), 1 Property Setter, 3 Role | `mypos/fixtures/` |
 | Quyền DocType của 3 role | `after_install` → `mypos/setup/roles.py` (`PERMS`) |
-| 4 Workspace, Sidebar "MYPOS", 4 Desktop Icon | JSON trong app |
+| 4 Workspace, Sidebar "MYPOS", Dock "mypos" (rail trái Desk, từ 0.3.1) | JSON trong app (`mypos/mypos/workspace/`, `mypos/mypos/sidebar/`, `mypos/dock/`) |
 | Cron 5 phút tự hủy Draft quá hạn | `hooks.scheduler_events` (cần `bench --site <site> enable-scheduler`) |
 
 Mỗi lần `bench migrate`: `after_migrate` bổ sung role / quyền còn thiếu theo `PERMS` (chỉ thêm, lỗi chỉ ghi Error Log).

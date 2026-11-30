@@ -14,9 +14,9 @@ required_apps = ["erpnext"]
 # Each item in the list will be shown as an app in the apps page
 # Ô MYPOS trên màn Apps của Desk (chế độ mặc định "Apps"; không dùng lưới Desktop Icon đang bị Frappe loại bỏ).
 # KHÔNG khai "route": Frappe 16.61 chỉ có route tĩnh; bỏ trống thì client đi theo "landing ladder"
-# (`sidebar.js::app_landing_route`): app không có Dock -> mục đầu tiên của Sidebar "MYPOS" ĐÃ LỌC theo quyền user
-# Sidebar xếp Admin, Manager, Cashier, Kitchen -> System Manager / Administrator vào MYPOS Admin, POS MANAGER vào MYPOS Manager,
-# POS CASHIER vào MYPOS Cashier, POS KITCHEN vào MYPOS Kitchen (docs/rules/workspace.md).
+# (`sidebar.js::app_landing_route`): mục Dock đầu tiên (Dock "mypos" có MỘT dòng Sidebar "MYPOS") -> mục đầu tiên của
+# Sidebar "MYPOS" ĐÃ LỌC theo quyền user. Sidebar xếp Admin, Manager, Cashier, Kitchen -> System Manager / Administrator vào
+# MYPOS Admin, POS MANAGER vào MYPOS Manager, POS CASHIER vào MYPOS Cashier, POS KITCHEN vào MYPOS Kitchen (docs/rules/workspace.md).
 add_to_apps_screen = [
 	{
 		"name": "mypos",
@@ -26,14 +26,9 @@ add_to_apps_screen = [
 	}
 ]
 
-# The dock, the rail down the left of the desk, is a document rather than a hook. Author it in
-# Manage Dock on a developer-mode site and press Export to App, and it is written to
-# `mypos/dock/mypos/mypos.json` for git to carry. An app that ships none has no
-# rail: its sidebar gets a switcher in the header instead.
-#
-# A companion app, one that extends a host app rather than standing on its own, says so with
-# `mount_on` on that same record, and its entries are appended to the host's rail. Mounting keeps
-# the companion off the apps screen, so it takes precedence over any add_to_apps_screen above.
+# Dock (rail bên trái Desk, Frappe >= 16.61) là document, không phải hook: file `mypos/dock/mypos/mypos.json` (gốc package),
+# `sync_for` nạp khi migrate / install-app. Một dòng Sidebar "MYPOS"; lọc theo role nằm ở mục Workspace của Sidebar
+# (Workspace.roles), không ở dòng Dock (dòng Sidebar chỉ lọc "module bị chặn"). has_app_permission = False -> không có rail.
 
 # Includes in <head>
 # ------------------

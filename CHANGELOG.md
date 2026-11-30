@@ -3,6 +3,23 @@
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); số phiên bản theo [SemVer](https://semver.org/lang/vi/)
 (trước 1.0.0: tăng số giữa khi có thay đổi phá vỡ tương thích).
 
+## [0.3.1] — 2026-11-30
+
+Điều hướng Desk theo Frappe 16.61. Không đổi DocType, quyền, API, frontend.
+
+### Added
+- Dock "mypos" (`mypos/dock/mypos/mypos.json`): nút MYPOS trên rail trái Desk Frappe 16.61, một dòng Sidebar "MYPOS"; lọc theo role
+  ở 4 mục Workspace của Sidebar (Cashier chỉ thấy Cashier, Kitchen chỉ Kitchen, Manager chỉ Manager, System Manager / Administrator đủ 4).
+- Selfcheck `dock_check` (record Dock khớp file, rail + Sidebar theo từng role bằng user tạm).
+
+### Removed
+- `mypos/desktop_icon/*.json` + `desktop_icon_check`: Desktop Icon chỉ nạp ở chế độ lưới icon (đang bị Frappe loại bỏ). Site từng bật lưới
+  icon: `bench migrate` tự xóa Desktop Icon standard của app khi file không còn (`remove_orphan_entities`) — không cần patch.
+
+### Upgrade
+- `bench --site <site> migrate` → `bench --site <site> clear-cache` → khởi động lại bench (hooks.py đổi comment).
+- Bench cũ: xóa tay thư mục `apps/mypos/mypos/desktop_icon/` (copy file không xóa file cũ).
+
 ## [0.3.0] — 2026-11-29
 
 Tính năng mới: tồn kho trên `/pos`, chặn bán vượt tồn, cờ "Gửi pha chế". Có **thay đổi hành vi** — đọc trước khi nâng cấp.

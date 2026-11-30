@@ -6,7 +6,7 @@ def check_apps_screen_roles():
 	Tạo user tạm zz.test.apps.<n>@example.com (System User, không gửi email) với đúng các role dưới, KHÔNG commit;
 	cuối hàm rollback + xóa cache; user nào lỡ bị commit (commit ngầm) thì xóa có thử lại khi deadlock, còn sót in WARN.
 	Kiểm cho từng user (frappe.set_user tạm): has_app_permission(); get_apps() có 1 / 0 ô "mypos"; app_data.on_apps_screen;
-	điểm đến khi bấm ô = mục đầu tiên của Sidebar "MYPOS" sau khi lọc quyền (server mô phỏng client `app_landing_route`:
+	điểm đến khi bấm ô = mục đầu tiên của Sidebar "MYPOS" (dòng Dock duy nhất) sau khi lọc quyền (server mô phỏng client `app_landing_route`:
 	`resolve_sidebar` + `get_module_landing_route`). Sidebar xếp Admin, Manager, Cashier, Kitchen nên:
 	  System Manager / Administrator -> /desk/mypos-admin; POS MANAGER -> /desk/mypos-manager;
 	  POS CASHIER -> /desk/mypos-cashier; POS KITCHEN -> /desk/mypos-kitchen; CASHIER + MANAGER -> /desk/mypos-manager;
