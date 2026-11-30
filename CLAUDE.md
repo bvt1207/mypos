@@ -25,7 +25,7 @@ Nguyên tắc không được vi phạm:
 
 ## Trạng thái (2026-11-30, bản 0.3.1)
 
-- Chạy trên frappe / erpnext **16.61.0** (yêu cầu `>=16.50, <17`, không cần HRMS). Bộ selfcheck **31/31 PASS** (2026-11-29, bản 0.3.0; trước 25/25, 23/23, 22/22) trên site mới
+- Chạy trên frappe / erpnext **16.61.0** (yêu cầu `>=16.50, <17`, không cần HRMS). Bộ selfcheck **31/31 PASS** (bản 0.3.0 ngày 2026-11-29; bản 0.3.1 Van báo Pass 2026-11-30; trước 25/25, 23/23, 22/22) trên site mới
   (`mypos.selfcheck.check_everything.check_everything`), gồm 16 test ghi dữ liệu chạy trên "quán thử" `ZZTEST-*` tự dựng / tự dọn.
 - Sửa cho ERPNext 16.61: tự mở ca điền `balance_details` (`docs/rules/roles.md` §2b); giữ CTKM theo tổng qty mỗi mã khi lưu đơn bằng hook
   `validate` của POS Invoice (`docs/rules/options.md` §7).
@@ -39,7 +39,7 @@ Nguyên tắc không được vi phạm:
   (khóa Bin, độc lập Allow Negative Stock), đơn nháp giữ chỗ; cờ "Gửi pha chế" trên dòng MYPOS Menu (đơn không có món pha chế → "Đã làm"
   ngay); 6 selfcheck mới → 31 test (`docs/rules/stock.md`, `CHANGELOG.md`). Nâng cấp: migrate + npm run build + bench build + restart.
 - 2026-11-30 (0.3.1): Dock "mypos" (rail trái Desk Frappe 16.61, một dòng Sidebar MYPOS); bỏ 4 Desktop Icon + `desktop_icon_check`,
-  thêm `dock_check` (vẫn 31 test; `docs/rules/workspace.md` §2). Nâng cấp: migrate + clear-cache; bench cũ xóa tay `apps/mypos/mypos/desktop_icon/`.
+  thêm `dock_check` (vẫn 31 test; `docs/rules/workspace.md` §2). Đã test Pass trên bench DEV (2026-11-30). Nâng cấp: migrate + clear-cache; bench cũ xóa tay `apps/mypos/mypos/desktop_icon/`.
 - Tồn đọng đã biết: MYPOS Menu tra giá cố định VND (`docs/rules/menu.md` §2); role POS DISPLAY cho TV `/pos/status` (`docs/rules/order_status.md` §6);
   sửa dòng rồi Submit thẳng trên Desk (không Save) có thể bị ERPNext tính CTKM theo dòng (`docs/rules/options.md` §7).
 
