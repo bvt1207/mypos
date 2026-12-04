@@ -96,7 +96,7 @@ PERMS = {
 		"Pricing Rule": _MASTER_RW,
 		"Promotional Scheme": _MASTER_RW,
 		# 0.4.0: card Reports (docs/rules/reports.md). Script report chỉ kiểm quyền Report trên ref_doctype:
-		# Stock Ledger -> Stock Ledger Entry, General Ledger -> GL Entry, MYPOS Stock Projected Qty -> Item,
+		# Stock Ledger -> Stock Ledger Entry, General Ledger -> GL Entry, Branch Stock Projected Qty (bọc) -> Item,
 		# POS Register -> POS Invoice (đã có "report"), Gross Profit -> Sales Invoice (ở trên).
 		# Dữ liệu chi nhánh khác bị chặn bằng User Permission của từng Manager (Warehouse / Account / Cost Center), roles.md §1.
 		"Stock Ledger Entry": ["read", "report"],

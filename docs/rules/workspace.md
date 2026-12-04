@@ -17,10 +17,10 @@ Module `MYPOS`, mỗi file `mypos/mypos/workspace/<scrub(name)>/<scrub(name)>.js
 |---|---|---|---|
 | MYPOS Cashier → `/desk/mypos-cashier` | POS CASHIER, System Manager | Open MYPOS (`/pos`), Customer Display (`/pos/customer`), Order Status (`/pos/status`) | Shift: POS Opening Entry, POS Closing Entry |
 | MYPOS Kitchen → `/desk/mypos-kitchen` | POS KITCHEN, System Manager | Kitchen Screen (`/pos/kitchen`), Order Status (`/pos/status`) | — |
-| MYPOS Manager → `/desk/mypos-manager` | POS MANAGER, System Manager | Open MYPOS, Order Status | Shift & Cash (Opening, Closing, POS Invoice Merge Log); Order Handling (POS Invoice, MYPOS Buzzer); Menu & Promotions (MYPOS Menu, MYPOS Option Group, Pricing Rule, Promotional Scheme); QR & Display (MYPOS Order QR, MYPOS Banner); Reports (0.4.0: POS Register, Stock Ledger, MYPOS Stock Projected Qty, General Ledger, Gross Profit) |
-| MYPOS Admin → `/desk/mypos-admin` | System Manager | Open MYPOS, Kitchen Screen, Customer Display, Order Status | Branch Setup (Branch, POS Profile, Customer, User Permission); Shift & Cash; Order Handling; Menu & Promotions (+ Loyalty Program); QR & Display; Troubleshooting (Error Log, Notification Log); Reports (0.4.0: 5 report chuẩn + MYPOS Stock Projected Qty) |
+| MYPOS Manager → `/desk/mypos-manager` | POS MANAGER, System Manager | Open MYPOS, Order Status | Shift & Cash (Opening, Closing, POS Invoice Merge Log); Order Handling (POS Invoice, MYPOS Buzzer); Menu & Promotions (MYPOS Menu, MYPOS Option Group, Pricing Rule, Promotional Scheme); QR & Display (MYPOS Order QR, MYPOS Banner); Reports (0.4.0: POS Register, Stock Ledger, Stock Projected Qty → report bọc `Branch Stock Projected Qty`, General Ledger, Gross Profit) |
+| MYPOS Admin → `/desk/mypos-admin` | System Manager | Open MYPOS, Kitchen Screen, Customer Display, Order Status | Branch Setup (Branch, POS Profile, Customer, User Permission); Shift & Cash; Order Handling; Menu & Promotions (+ Loyalty Program); QR & Display; Troubleshooting (Error Log, Notification Log); Reports (0.4.0: 5 report CHUẨN, Stock Projected Qty là bản chuẩn) |
 
-Số dòng sau migrate: Workspace Link Cashier 3 / Kitchen 0 / Manager 21 / Admin 31 (0.4.0: + card Reports, link_type Report, is_query_report 1;
+Số dòng sau migrate: Workspace Link Cashier 3 / Kitchen 0 / Manager 21 / Admin 30 (0.4.0: nhãn link Report có thể khác tên report — `label` vs `link_to`; + card Reports, link_type Report, is_query_report 1;
 trước 15 / 24; quyền mở report: `reports.md`); Workspace Shortcut 3 / 2 / 2 / 4 (2026-11-26: bỏ Draft Orders, Unserved Orders ở Manager / Admin;
 2026-11-27: thêm "Order Status" ở cả 4, bỏ tiền tố "MYPOS" ở nhãn shortcut — chỉ "Open MYPOS" giữ nguyên); Has Role 2 / 2 / 2 / 1.
 

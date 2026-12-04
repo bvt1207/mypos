@@ -1,7 +1,7 @@
 # Module Rules: Report trong card "Reports" (mypos 0.4.0)
 
 > Code: `mypos/setup/report_access.py` (Custom Role), `mypos/setup/roles.py` (`PERMS`), report bọc
-> `mypos/mypos/report/mypos_stock_projected_qty/`, workspace `mypos_manager` / `mypos_admin` (card Reports).
+> `mypos/mypos/report/branch_stock_projected_qty/`, workspace `mypos_manager` / `mypos_admin` (card Reports).
 > Kiểm: `mypos.selfcheck.report_access_check.check_report_access` (tự dựng 2 chi nhánh thử, không SKIP vì thiếu dữ liệu).
 > Đã đọc mã Frappe / ERPNext 16.61 và chạy thật trên site DEV 2026-12-04 (Manager tạm chi nhánh Lê Lợi / Nguyễn Huệ).
 
@@ -13,8 +13,8 @@
 | Stock Ledger | Stock Ledger Entry | Có | Có | Không | User Permission Warehouse áp cho Stock Ledger Entry (`stock_ledger.py` `get_allowed_docs_for_doctype`); lọc sang kho khác → 0 dòng |
 | General Ledger | GL Entry | Có | Có | Không | `build_match_conditions("GL Entry")`: User Permission Account (6 TK chi nhánh) + Cost Center áp cho GL Entry |
 | Gross Profit | Sales Invoice | Có | Có | Không | `build_match_conditions("Sales Invoice")`: User Permission POS Profile + Cost Center áp cho Sales Invoice (đầu phiếu) |
-| MYPOS Stock Projected Qty (bọc) | Item | Có | Có | Không | Report của mypos: gọi `execute` chuẩn, ép kho theo User Permission Warehouse áp cho Bin; chọn kho khác → lỗi quyền |
-| Stock Projected Qty (chuẩn) | Item | **Không** | Có | Không | Không áp quyền (truy vấn thẳng Bin) → chỉ Admin |
+| Stock Projected Qty — bản bọc `Branch Stock Projected Qty` (link của Manager) | Item | Có | Có (không có trong card Admin) | Không | Report của mypos: gọi `execute` chuẩn, ép kho theo User Permission Warehouse áp cho Bin (§4) |
+| Stock Projected Qty — chuẩn (link của Admin) | Item | **Không** | Có | Không | Không áp quyền (truy vấn thẳng Bin) → chỉ Admin |
 
 Danh sách Desk dưới Manager (chạy thật): `/app/gl-entry`, `/app/sales-invoice`, `/app/stock-ledger-entry`, `/app/bin` chỉ còn dữ liệu chi nhánh mình.
 
@@ -36,5 +36,22 @@ Danh sách Desk dưới Manager (chạy thật): `/app/gl-entry`, `/app/sales-in
 - Link Report trên workspace / sidebar hiện theo `DeskViews.get_allowed_reports` (có đọc Custom Role).
 - `setup_report_access` (after_install / after_migrate): chưa có Custom Role → tạo = roles gốc ∪ role mypos; đã có → thêm role thiếu; gỡ đúng các role
   trong `REPORT_ROLES_REMOVE` (POS MANAGER khỏi Stock Projected Qty chuẩn). Không sửa bản ghi Report chuẩn (ERPNext nạp lại từ file khi cập nhật).
-- Report bọc `MYPOS Stock Projected Qty` (module MYPOS, roles trong file JSON): cột / số liệu của report chuẩn; System Manager không giới hạn;
-  người khác không có User Permission Warehouse cho Bin → lỗi, không trả dữ liệu. Phụ thuộc chữ ký `execute(filters)` của ERPNext (selfcheck bắt khi đổi).
+
+## 4. Stock Projected Qty cho Manager: report bọc `Branch Stock Projected Qty`
+
+- **Giống report chuẩn**: bộ lọc Company, Warehouse, Item, Item Group, Brand, Include UOM chép nguyên văn từ
+  `erpnext/stock/report/stock_projected_qty/stock_projected_qty.js`; cột và số liệu = `execute()` gốc (gọi thẳng). Selfcheck R6 so danh sách bộ lọc
+  với file gốc và so từng dòng + tổng `projected_qty` giữa bản bọc và bản chuẩn cùng kho.
+- **Giới hạn** (trong `execute`, nên áp cho mọi đường: xem trang, Export, prepared report): System Manager không giới hạn. Người khác:
+  kho được phép = User Permission Warehouse áp cho Bin; ô Warehouse chỉ gợi ý kho được phép, chỉ 1 kho thì chọn sẵn; không chọn kho → áp toàn bộ
+  kho được phép; chọn kho ngoài quyền → lỗi quyền; không có kho nào → 0 dòng + thông báo. Dòng kết quả luôn lọc lại theo kho được phép.
+- **Tên**: tên Report là khóa chính nên phải khác bản chuẩn → `Branch Stock Projected Qty` (không chữ MYPOS). Người dùng thấy "Stock Projected Qty" ở:
+  nhãn link card Reports (MYPOS Manager), tiêu đề trang (`onload`: `page.set_title`, tiêu đề tab). Vẫn thấy tên nội bộ ở: **URL**
+  (`/app/query-report/Branch Stock Projected Qty`), **danh sách Report** (`/app/report`), ô tìm kiếm (awesomebar), menu "related reports" nếu có,
+  tên file khi Export. [Inference] Breadcrumb lấy theo module của report (MYPOS), không hiện tên report.
+- Phụ thuộc chữ ký `execute(filters)` và `get_columns()` của ERPNext (selfcheck R6 bắt khi đổi).
+- **Hướng đã cân nhắc, KHÔNG dùng**: ghi đè server cho report chuẩn (vd. `override_whitelisted_methods` cho `frappe.desk.query_report.run`).
+  Rủi ro: Export (`query_report.export_query`) và prepared report (`prepared_report.py` gọi `generate_report_result`) KHÔNG đi qua `run` → vẫn lộ
+  dữ liệu; hook ghi đè là toàn cục — mọi report đều đi qua hàm của mypos, xung đột với app khác cũng ghi đè cùng hàm (Frappe lấy hook cuối);
+  chữ ký `run` đổi theo phiên bản Frappe. Monkeypatch `execute` của ERPNext: ảnh hưởng mọi nơi gọi hàm đó, mất khi ERPNext đổi module. Report bọc
+  an toàn hơn vì giới hạn nằm ở chính `execute` của report được gọi.

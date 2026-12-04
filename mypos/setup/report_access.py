@@ -23,7 +23,7 @@ from mypos.setup.roles import ADMIN, MANAGER
 # report -> role mypos cần có (quyết định 2026-12-04, bản 0.4.0). Manager mở 4 report chuẩn có lọc theo chi nhánh bằng
 # User Permission (đã chạy thật, docs/rules/reports.md): POS Register (POS Profile), Stock Ledger (Warehouse -> Stock Ledger Entry),
 # General Ledger (Account + Cost Center -> GL Entry), Gross Profit (POS Profile + Cost Center -> Sales Invoice).
-# Stock Projected Qty chuẩn KHÔNG lọc chi nhánh -> chỉ Admin; Manager dùng report bọc "MYPOS Stock Projected Qty" (roles trong file JSON).
+# Stock Projected Qty chuẩn KHÔNG lọc chi nhánh -> chỉ Admin; Manager dùng report bọc "Branch Stock Projected Qty" (hiển thị "Stock Projected Qty", roles trong file JSON).
 REPORT_ROLES = {
 	"POS Register": (MANAGER, ADMIN),
 	"Stock Ledger": (MANAGER, ADMIN),

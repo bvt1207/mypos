@@ -8,13 +8,16 @@ def check_report_access():
 	  dữ liệu: 1 POS Invoice đã thu tiền (POS Register), 1 Stock Reconciliation (Stock Ledger / Bin / tồn dự kiến), 1 Sales Invoice
 	  (GL Entry trên TK doanh thu + Cost Center chi nhánh -> General Ledger / Gross Profit).
 	  User tạm: Manager A, Manager B (CHỈ POS MANAGER + User Permission như seed s26), System Manager, Cashier, Kitchen.
-	R1 workspace: MYPOS Manager card Reports = POS Register, Stock Ledger, MYPOS Stock Projected Qty, General Ledger, Gross Profit;
-	   MYPOS Admin = 5 report chuẩn + MYPOS Stock Projected Qty; Cashier / Kitchen không có link Report.
+	R1 workspace: MYPOS Manager card Reports = 5 link nhãn POS Register / Stock Ledger / Stock Projected Qty / General Ledger / Gross Profit,
+	   link "Stock Projected Qty" trỏ report bọc "Branch Stock Projected Qty"; MYPOS Admin = 5 report CHUẨN; Cashier / Kitchen không có link Report.
 	R2 Custom Role: POS MANAGER có ở POS Register / Stock Ledger / General Ledger / Gross Profit, KHÔNG có ở Stock Projected Qty chuẩn.
 	R3 ma trận mở report (`query_report.get_report_doc`, cùng kiểm tra với URL): Manager 5 (gồm report bọc), bị chặn ở Stock Projected Qty
 	   chuẩn và Trial Balance; System Manager 6; Cashier / Kitchen 0.
 	R4 Manager A thấy dữ liệu A, KHÔNG thấy dữ liệu B ở 5 report (kể cả khi cố lọc sang B) và ở danh sách GL Entry / Sales Invoice /
 	   Stock Ledger Entry / Bin; Manager B ngược lại; System Manager thấy cả A và B.
+	R6 report bọc Branch Stock Projected Qty: bộ lọc trùng report chuẩn (so fieldname với file .js gốc của ERPNext); kết quả trùng report chuẩn
+	   cùng kho (System Manager: bọc = chuẩn; Manager 1 kho không chọn kho = chuẩn lọc kho đó) — so từng dòng + tổng projected_qty;
+	   Manager không có User Permission kho -> 0 dòng.
 	R5 cảnh báo (WARN, không FAIL): Sales Invoice đã submit có cost_center / pos_profile trống (lọt qua User Permission vì Strict = 0);
 	   user POS MANAGER thật thiếu User Permission bắt buộc (roles.md §1).
 	"""
@@ -28,8 +31,11 @@ def check_report_access():
 	from mypos.mypos.api import pos_api as P
 	from mypos.selfcheck.test_shop import zz_test_shop
 
-	MGR_REPORTS = ["POS Register", "Stock Ledger", "MYPOS Stock Projected Qty", "General Ledger", "Gross Profit"]
-	ADMIN_REPORTS = ["POS Register", "Stock Ledger", "Stock Projected Qty", "MYPOS Stock Projected Qty", "General Ledger", "Gross Profit"]
+	WRAP = "Branch Stock Projected Qty"  # report bọc; hiển thị "Stock Projected Qty"
+	LABELS = ["POS Register", "Stock Ledger", "Stock Projected Qty", "General Ledger", "Gross Profit"]
+	MGR_REPORTS = ["POS Register", "Stock Ledger", WRAP, "General Ledger", "Gross Profit"]
+	STD_REPORTS = ["POS Register", "Stock Ledger", "Stock Projected Qty", "General Ledger", "Gross Profit"]
+	ADMIN_REPORTS = STD_REPORTS + [WRAP]  # System Manager mở được cả bản bọc (card Admin chỉ có bản chuẩn)
 	OUTSIDE = "Trial Balance"
 	PREFIX = "zz.test.rep"
 	DEADLOCK = getattr(frappe, "QueryDeadlockError", None) or getattr(frappe.exceptions, "QueryDeadlockError", ())
@@ -203,12 +209,15 @@ def check_report_access():
 			frappe.clear_cache(user=u)
 
 		# R1 workspace
-		def report_links(ws):
-			return [l.link_to for l in frappe.get_doc("Workspace", ws).links if l.type == "Link" and l.link_type == "Report"] \
+		def report_links(ws, field="link_to"):
+			return [l.get(field) for l in frappe.get_doc("Workspace", ws).links if l.type == "Link" and l.link_type == "Report"] \
 				if frappe.db.exists("Workspace", ws) else None
 
-		ok(report_links("MYPOS Manager") == MGR_REPORTS, "R1 MYPOS Manager: card Reports = 5 report", str(report_links("MYPOS Manager")))
-		ok(report_links("MYPOS Admin") == ADMIN_REPORTS, "R1 MYPOS Admin: card Reports = 6 report", str(report_links("MYPOS Admin")))
+		ok(report_links("MYPOS Manager") == MGR_REPORTS and report_links("MYPOS Manager", "label") == LABELS,
+			"R1 MYPOS Manager: 5 link, nhãn chuẩn, Stock Projected Qty -> bản bọc",
+			f"{report_links('MYPOS Manager')} / {report_links('MYPOS Manager', 'label')}")
+		ok(report_links("MYPOS Admin") == STD_REPORTS and report_links("MYPOS Admin", "label") == LABELS,
+			"R1 MYPOS Admin: 5 report CHUẨN (không có bản bọc)", str(report_links("MYPOS Admin")))
 		for ws in ("MYPOS Cashier", "MYPOS Kitchen"):
 			ok(report_links(ws) == [], f"R1 {ws}: không có link Report", str(report_links(ws)))
 
@@ -237,14 +246,14 @@ def check_report_access():
 		F = {
 			"POS Register": {**D, "group_by": "POS Profile"},
 			"Stock Ledger": {**D, "valuation_field_type": "Currency", "item_code": [stock_item]},  # 16.61: item_code là list
-			"MYPOS Stock Projected Qty": {"company": company, "item_code": stock_item},
+			WRAP: {"company": company, "item_code": stock_item},
 			"General Ledger": {**D, "group_by": "Group by Voucher (Consolidated)", "categorize_by": "Categorize by Voucher (Consolidated)"},
 			"Gross Profit": {**D, "group_by": "Invoice"},
 		}
 
 		def marks(k):
 			b = br[k]
-			return {"POS Register": b["profile"], "Stock Ledger": b["wh"], "MYPOS Stock Projected Qty": b["wh"],
+			return {"POS Register": b["profile"], "Stock Ledger": b["wh"], WRAP: b["wh"],
 				"General Ledger": b["acc"], "Gross Profit": b["si"]}
 
 		for me, other in (("A", "B"), ("B", "A")):
@@ -276,11 +285,11 @@ def check_report_access():
 				except Exception as e:  # noqa: BLE001
 					ok(False, f"R4 Manager {me} cố lọc sang {other}: {rep}", f"{type(e).__name__}: {str(e)[:160]}")
 			try:
-				run_rows(u, "MYPOS Stock Projected Qty", {**F["MYPOS Stock Projected Qty"], "warehouse": o["wh"]})
-				ok(False, f"R4 Manager {me} cố lọc sang {other}: MYPOS Stock Projected Qty phải bị chặn")
+				run_rows(u, WRAP, {**F[WRAP], "warehouse": o["wh"]})
+				ok(False, f"R4 Manager {me} cố lọc sang {other}: {WRAP} phải bị chặn")
 			except frappe.PermissionError:
 				frappe.clear_last_message()
-				ok(True, f"R4 Manager {me} cố lọc sang {other}: MYPOS Stock Projected Qty bị chặn")
+				ok(True, f"R4 Manager {me} cố lọc sang {other}: {WRAP} bị chặn")
 
 			def lists():
 				return {
@@ -304,6 +313,43 @@ def check_report_access():
 				ok(m[rep] in vals and mb[rep] in vals, f"R4 System Manager: {rep} thấy cả A và B")
 			except Exception as e:  # noqa: BLE001
 				ok(False, f"R4 System Manager: chạy {rep}", f"{type(e).__name__}: {str(e)[:160]}")
+
+		# R6 report bọc = report chuẩn
+		import re
+
+		def js_filters(path):
+			return re.findall(r'fieldname:\s*"(\w+)"', open(path, encoding="utf-8").read().split("onload")[0])
+
+		std_js = frappe.get_app_path("erpnext", "stock", "report", "stock_projected_qty", "stock_projected_qty.js")
+		wrap_js = frappe.get_app_path("mypos", "mypos", "report", "branch_stock_projected_qty", "branch_stock_projected_qty.js")
+		ok(js_filters(std_js) == js_filters(wrap_js), "R6 bộ lọc bản bọc trùng report chuẩn",
+			f"chuẩn {js_filters(std_js)} / bọc {js_filters(wrap_js)}")
+
+		def norm(rows):
+			return sorted(tuple(sorted((k, str(v)) for k, v in r.items())) for r in rows if r.get("item_code"))
+
+		def total(rows):
+			return round(sum(flt(r.get("projected_qty")) for r in rows if r.get("item_code")), 6)
+
+		base = {"company": company, "item_code": stock_item}
+		for k in ("A", "B"):
+			std_rows = run_rows(sysmgr, "Stock Projected Qty", {**base, "warehouse": br[k]["wh"]})
+			wrap_rows = run_rows(sysmgr, WRAP, {**base, "warehouse": br[k]["wh"]})
+			ok(std_rows and norm(std_rows) == norm(wrap_rows) and total(std_rows) == total(wrap_rows),
+				f"R6 System Manager kho {k}: bọc = chuẩn ({len(std_rows)} dòng, tổng {total(std_rows)})",
+				f"chuẩn {len(std_rows)} / bọc {len(wrap_rows)}")
+			mgr_rows = run_rows(mgr[k], WRAP, base)  # Manager 1 kho, không chọn kho -> tự áp kho của mình
+			ok(norm(mgr_rows) == norm(std_rows) and total(mgr_rows) == total(std_rows),
+				f"R6 Manager {k} (1 kho, không chọn kho): bọc = chuẩn lọc kho {k}", f"bọc {len(mgr_rows)} / chuẩn {len(std_rows)}")
+		all_std = run_rows(sysmgr, "Stock Projected Qty", base)
+		all_wrap = run_rows(sysmgr, WRAP, base)
+		ok(norm(all_std) == norm(all_wrap) and total(all_std) == total(all_wrap),
+			f"R6 System Manager không chọn kho: bọc = chuẩn ({len(all_std)} dòng)")
+		nowh = mkuser("mgrnowh", ["POS MANAGER"])
+		frappe.db.commit()
+		frappe.clear_cache(user=nowh)
+		ok(len([r for r in run_rows(nowh, WRAP, base) if r.get("item_code")]) == 0,
+			"R6 Manager không có User Permission kho: 0 dòng")
 
 		# R5 cảnh báo
 		blank = frappe.db.sql("""SELECT COUNT(*) FROM `tabSales Invoice` WHERE docstatus = 1

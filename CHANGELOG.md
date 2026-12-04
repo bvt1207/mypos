@@ -9,10 +9,11 @@ Card "Reports" cho Manager / Admin, quyền mở report theo role, giới hạn 
 "Nâng cấp" trước khi cập nhật.
 
 ### Added
-- Card **Reports**: workspace MYPOS Manager — POS Register, Stock Ledger, MYPOS Stock Projected Qty, General Ledger, Gross Profit;
-  MYPOS Admin — 5 report chuẩn + MYPOS Stock Projected Qty. Cashier / Kitchen không có, không mở được (cả bằng URL).
+- Card **Reports**: MYPOS Manager và MYPOS Admin đều có POS Register, Stock Ledger, Stock Projected Qty, General Ledger, Gross Profit;
+  ở Manager, "Stock Projected Qty" mở report bọc `Branch Stock Projected Qty`, ở Admin mở report chuẩn. Cashier / Kitchen không có, không mở được (cả bằng URL).
 - Quyền mở report bằng **Custom Role** (`mypos/setup/report_access.py`, after_install / after_migrate): không sửa bản ghi Report chuẩn.
-- Report bọc **MYPOS Stock Projected Qty** (module MYPOS): report chuẩn không lọc chi nhánh; bản bọc ép kho theo User Permission.
+- Report bọc **Branch Stock Projected Qty** (module MYPOS, hiển thị "Stock Projected Qty"): cùng bộ lọc / cột / số liệu với report chuẩn
+  (gọi `execute` gốc), kho ép theo User Permission Warehouse của Manager; report chuẩn không lọc chi nhánh nên chỉ cho Admin.
 - `PERMS`: POS MANAGER — GL Entry, Stock Ledger Entry (Read, Report), Sales Invoice / Item (+Report), Pricing Rule / Promotional Scheme (S R W C),
   danh mục tra cứu (Company, Currency, Warehouse, Price List, Mode of Payment, Cost Center, Item Group, UOM, Brand, Customer Group, Territory,
   Loyalty Program, Item Tax Template: S R; POS Settings, Stock Settings: R), Product Bundle (R), Stock Entry / Stock Reconciliation (S R W C Sub),

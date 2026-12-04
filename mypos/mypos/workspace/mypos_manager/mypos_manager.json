@@ -198,9 +198,9 @@
   {
    "hidden": 0,
    "is_query_report": 1,
-   "label": "MYPOS Stock Projected Qty",
+   "label": "Stock Projected Qty",
    "link_count": 0,
-   "link_to": "MYPOS Stock Projected Qty",
+   "link_to": "Branch Stock Projected Qty",
    "link_type": "Report",
    "onboard": 0,
    "report_ref_doctype": "Item",
@@ -229,7 +229,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-04 12:00:00.000000",
+ "modified": "2026-12-04 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "MYPOS",
  "name": "MYPOS Manager",
