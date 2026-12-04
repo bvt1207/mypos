@@ -1,6 +1,7 @@
 """Role POS + quyền DocType (Custom DocPerm, permlevel 0) của app MYPOS.
 
-`PERMS` / `ROLES` dưới đây là NGUỒN CHUẨN quyền cho 3 role MYPOS (POS CASHIER / POS KITCHEN / POS MANAGER).
+`PERMS` / `ROLES` dưới đây là NGUỒN CHUẨN quyền cho 3 role MYPOS (POS CASHIER / POS KITCHEN / POS MANAGER)
+và quyền Read / Report tối thiểu của System Manager trên ref_doctype của các report trong card Reports (0.4.0).
 Không dùng fixture Custom DocPerm (xem docs/rules/roles.md §3).
 
 Gọi từ `mypos/setup/install.py`:
@@ -24,6 +25,8 @@ import frappe
 CASHIER = "POS CASHIER"
 KITCHEN = "POS KITCHEN"
 MANAGER = "POS MANAGER"
+# Role chuẩn của Frappe (không tạo, không có trong ROLES): chỉ dùng làm khóa PERMS cho quyền xem report (0.4.0).
+ADMIN = "System Manager"
 
 # role -> desk_access (chỉ dùng khi TẠO MỚI role). KITCHEN = 1 từ 2026-11-17: vào /desk, bấm POS
 # -> /pos/kitchen; quyền DocType vẫn tối thiểu (chỉ Read, xem PERMS).
@@ -86,6 +89,22 @@ PERMS = {
 		"MYPOS Option Group": ["read", "write", "create"],
 		"MYPOS Order QR": _MASTER_RW,
 		"MYPOS Banner": _MASTER_RW,
+		# 0.4.0: thay role ERPNext Sales Manager (bỏ khỏi Manager, docs/rules/roles.md §1) để vẫn quản lý khuyến mãi.
+		"Pricing Rule": _MASTER_RW,
+		"Promotional Scheme": _MASTER_RW,
+		# 0.4.0: card Reports (docs/rules/reports.md). Script report chỉ kiểm quyền Report trên ref_doctype:
+		# Stock Ledger -> Stock Ledger Entry, Stock Projected Qty -> Item, POS Register -> POS Invoice (đã có "report").
+		"Stock Ledger Entry": ["read", "report"],
+		"Item": _MASTER_RW + ["report"],
+	},
+	# 0.4.0: Admin = System Manager xem đủ 5 report của card Reports. DocPerm chuẩn của ERPNext 16.61 không cho System Manager
+	# quyền Read / Report trên các ref_doctype này (đã kiểm trên site). Chỉ Read + Report, không ghi.
+	ADMIN: {
+		"POS Invoice": ["read", "report"],
+		"Sales Invoice": ["read", "report"],
+		"Stock Ledger Entry": ["read", "report"],
+		"GL Entry": ["read", "report"],
+		"Item": ["read", "report"],
 	},
 }
 

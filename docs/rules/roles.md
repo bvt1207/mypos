@@ -41,6 +41,13 @@ Không cấp Cancel / Delete / Amend.
 | MYPOS Option Group | R | R | R W C |
 | MYPOS Order QR | R | — | S R W C |
 | MYPOS Banner | R | — | S R W C |
+| Pricing Rule (0.4.0) | — | — | S R W C |
+| Promotional Scheme (0.4.0) | — | — | S R W C |
+| Stock Ledger Entry (0.4.0, report) | — | — | R Report |
+| Item: thêm Report (0.4.0, report Stock Projected Qty) | — | — | + Report |
+
+System Manager (0.4.0, khóa `ADMIN` trong `PERMS`): Read + Report trên POS Invoice, Sales Invoice, Stock Ledger Entry, GL Entry, Item —
+để Admin mở đủ 5 report của card Reports (`reports.md`). Quyền mở report (Custom Role): `mypos/setup/report_access.py`.
 
 Nguồn sự thật là `PERMS` trong patch; sửa bảng này thì sửa cả patch.
 
