@@ -40,6 +40,8 @@ Nguyên tắc không được vi phạm:
   ngay); 6 selfcheck mới → 31 test (`docs/rules/stock.md`, `CHANGELOG.md`). Nâng cấp: migrate + npm run build + bench build + restart.
 - 2026-11-30 (0.3.1): Dock "mypos" (rail trái Desk Frappe 16.61, một dòng Sidebar MYPOS); bỏ 4 Desktop Icon + `desktop_icon_check`,
   thêm `dock_check` (vẫn 31 test; `docs/rules/workspace.md` §2). Đã test Pass trên bench DEV (2026-11-30). Nâng cấp: migrate + clear-cache; bench cũ xóa tay `apps/mypos/mypos/desktop_icon/`.
+- 2026-12-04 (sửa lỗi, không đổi phiên bản): dòng hàng tặng hiện tên món (biến thể "<món gốc> · <size>") thay vì mã, ở mọi màn (`pos_api._gift_names`,
+  `docs/rules/options.md` §7); thêm `gift_name_check` → 32 test. Van báo Pass. Nâng cấp: `npm run build` + `bench build --app mypos` + restart.
 - Tồn đọng đã biết: MYPOS Menu tra giá cố định VND (`docs/rules/menu.md` §2); role POS DISPLAY cho TV `/pos/status` (`docs/rules/order_status.md` §6);
   sửa dòng rồi Submit thẳng trên Desk (không Save) có thể bị ERPNext tính CTKM theo dòng (`docs/rules/options.md` §7).
 
