@@ -25,7 +25,7 @@ Nguyên tắc không được vi phạm:
 
 ## Trạng thái (2026-12-04, bản 0.4.0)
 
-- Chạy trên frappe / erpnext **16.61.0** (yêu cầu `>=16.50, <17`, không cần HRMS). Bộ selfcheck **31/31 PASS** (bản 0.3.0 ngày 2026-11-29; bản 0.3.1 Van báo Pass 2026-11-30; trước 25/25, 23/23, 22/22) trên site mới
+- Chạy trên frappe / erpnext **16.61.0** (yêu cầu `>=16.50, <17`, không cần HRMS). Bộ selfcheck **34 test PASS** (bản 0.4.0, Van báo Pass 2026-12-04; 31/31 bản 0.3.0 ngày 2026-11-29; bản 0.3.1 Van báo Pass 2026-11-30; trước 25/25, 23/23, 22/22) trên site mới
   (`mypos.selfcheck.check_everything.check_everything`), gồm 16 test ghi dữ liệu chạy trên "quán thử" `ZZTEST-*` tự dựng / tự dọn.
 - Sửa cho ERPNext 16.61: tự mở ca điền `balance_details` (`docs/rules/roles.md` §2b); giữ CTKM theo tổng qty mỗi mã khi lưu đơn bằng hook
   `validate` của POS Invoice (`docs/rules/options.md` §7).
@@ -42,7 +42,7 @@ Nguyên tắc không được vi phạm:
   thêm `dock_check` (vẫn 31 test; `docs/rules/workspace.md` §2). Đã test Pass trên bench DEV (2026-11-30). Nâng cấp: migrate + clear-cache; bench cũ xóa tay `apps/mypos/mypos/desktop_icon/`.
 - 2026-12-04 (sửa lỗi, không đổi phiên bản): dòng hàng tặng hiện tên món (biến thể "<món gốc> · <size>") thay vì mã, ở mọi màn (`pos_api._gift_names`,
   `docs/rules/options.md` §7); thêm `gift_name_check` → 32 test. Van báo Pass. Nâng cấp: `npm run build` + `bench build --app mypos` + restart.
-- 2026-12-04 (0.4.0, chờ test bench): POS Shift Report + card Reports (6 report) cho Manager / Admin, Custom Role + PERMS, report bọc Branch Stock Projected Qty (hiển thị "Stock Projected Qty"), Manager chỉ
+- 2026-12-04 (0.4.0, Van báo Pass trên bench DEV, gồm 34 selfcheck): POS Shift Report + card Reports (6 report) cho Manager / Admin, Custom Role + PERMS, report bọc Branch Stock Projected Qty (hiển thị "Stock Projected Qty"), Manager chỉ
   POS MANAGER + User Permission theo chi nhánh (`docs/rules/reports.md`, `roles.md` §1); `report_access_check`, `pos_shift_report_check` → 34 test.
 - Tồn đọng đã biết: MYPOS Menu tra giá cố định VND (`docs/rules/menu.md` §2); role POS DISPLAY cho TV `/pos/status` (`docs/rules/order_status.md` §6);
   sửa dòng rồi Submit thẳng trên Desk (không Save) có thể bị ERPNext tính CTKM theo dòng (`docs/rules/options.md` §7).

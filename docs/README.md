@@ -28,6 +28,7 @@ mypos/                      gốc app (gốc repo GitHub)
         ├── api/            pos_api, customer_order_api, customer_display_api, order_status_api
         ├── doctype/        DocType MYPOS * + package hook (pos_invoice_hooks, pos_shift_hooks, pos_profile_hooks, sepay, branch_config)
         ├── workspace/      4 workspace theo vai trò
+        ├── report/         POS Shift Report, Branch Stock Projected Qty (0.4.0, docs/rules/reports.md)
         └── sidebar/mypos/  Sidebar "MYPOS" (trùng tên module)
 ```
 
