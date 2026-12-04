@@ -18,6 +18,16 @@ Chi tiết: `deploy.md` §5. User test KHÔNG có role `Workspace Manager`.
 | A6 | Mọi tài khoản trên | (ii) Bấm ô MYPOS: Administrator / System Manager → `/desk/mypos-admin`, Manager → `/desk/mypos-manager`, Cashier → `/desk/mypos-cashier`, Kitchen → `/desk/mypos-kitchen`, Cashier + Manager → `/desk/mypos-manager`; sidebar MYPOS hiện đúng mục theo role | |
 | A7 | User chỉ có role ERPNext (vd. Sales User), không role POS | (iii) Không có ô MYPOS trên màn Apps, không có rail MYPOS, không vào được workspace MYPOS | |
 
+## A2. Báo cáo theo chi nhánh (0.4.0, `docs/rules/reports.md`)
+
+| # | Tài khoản | Thao tác | Mong đợi | PASS / FAIL |
+|---|---|---|---|---|
+| R1 | Administrator | MYPOS Admin → Reports: mở 6 report | Đủ 6; dữ liệu mọi chi nhánh; Stock Projected Qty là report chuẩn | |
+| R2 | Manager chi nhánh X | MYPOS Manager → Reports: mở 6 report | Chỉ dữ liệu chi nhánh X; Stock Projected Qty chọn sẵn kho X | |
+| R3 | Manager chi nhánh X | Đổi bộ lọc sang chi nhánh / kho / POS Profile khác; gõ URL report Stock Projected Qty chuẩn | Lỗi quyền hoặc không có dữ liệu của chi nhánh khác | |
+| R4 | Manager chi nhánh X | POS Shift Report 7 ngày | Ca của chi nhánh X: số hóa đơn, Cash / Bank, giờ cao điểm khớp màn Orders / phiếu đóng ca | |
+| R5 | Cashier, Kitchen | Gõ URL `/app/query-report/POS Shift Report`, `/app/query-report/General Ledger` | Không có quyền | |
+
 ## B. Bán hàng tại quầy
 
 | # | Khu vực | Thao tác | Mong đợi | PASS / FAIL |

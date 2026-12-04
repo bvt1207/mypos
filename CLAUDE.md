@@ -42,8 +42,8 @@ Nguyên tắc không được vi phạm:
   thêm `dock_check` (vẫn 31 test; `docs/rules/workspace.md` §2). Đã test Pass trên bench DEV (2026-11-30). Nâng cấp: migrate + clear-cache; bench cũ xóa tay `apps/mypos/mypos/desktop_icon/`.
 - 2026-12-04 (sửa lỗi, không đổi phiên bản): dòng hàng tặng hiện tên món (biến thể "<món gốc> · <size>") thay vì mã, ở mọi màn (`pos_api._gift_names`,
   `docs/rules/options.md` §7); thêm `gift_name_check` → 32 test. Van báo Pass. Nâng cấp: `npm run build` + `bench build --app mypos` + restart.
-- 2026-12-04 (0.4.0, chờ test): card Reports (5 report) cho Manager / Admin, Custom Role + PERMS, report bọc Branch Stock Projected Qty (hiển thị "Stock Projected Qty"), Manager chỉ
-  POS MANAGER + User Permission theo chi nhánh (`docs/rules/reports.md`, `roles.md` §1); `report_access_check` → 33 test.
+- 2026-12-04 (0.4.0, chờ test bench): POS Shift Report + card Reports (6 report) cho Manager / Admin, Custom Role + PERMS, report bọc Branch Stock Projected Qty (hiển thị "Stock Projected Qty"), Manager chỉ
+  POS MANAGER + User Permission theo chi nhánh (`docs/rules/reports.md`, `roles.md` §1); `report_access_check`, `pos_shift_report_check` → 34 test.
 - Tồn đọng đã biết: MYPOS Menu tra giá cố định VND (`docs/rules/menu.md` §2); role POS DISPLAY cho TV `/pos/status` (`docs/rules/order_status.md` §6);
   sửa dòng rồi Submit thẳng trên Desk (không Save) có thể bị ERPNext tính CTKM theo dòng (`docs/rules/options.md` §7).
 

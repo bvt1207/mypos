@@ -74,7 +74,8 @@ PERMS = {
 		"MYPOS Option Group": ["read"],
 	},
 	MANAGER: {
-		"POS Opening Entry": _SHIFT,
+		# 0.4.0: + "report" cho POS Shift Report (ref_doctype POS Opening Entry).
+		"POS Opening Entry": _SHIFT + ["report"],
 		"POS Closing Entry": _SHIFT,
 		"POS Profile": _MASTER_RW,
 		"MYPOS Menu": _MASTER_RW,
@@ -118,6 +119,7 @@ PERMS = {
 	# 0.4.0: Admin = System Manager xem đủ 5 report của card Reports. DocPerm chuẩn của ERPNext 16.61 không cho System Manager
 	# quyền Read / Report trên các ref_doctype này (đã kiểm trên site). Chỉ Read + Report, không ghi.
 	ADMIN: {
+		"POS Opening Entry": ["read", "report"],  # POS Shift Report
 		"POS Invoice": ["read", "report"],
 		"Sales Invoice": ["read", "report"],
 		"Stock Ledger Entry": ["read", "report"],

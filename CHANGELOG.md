@@ -5,34 +5,43 @@
 
 ## [0.4.0] — 2026-12-04
 
-Card "Reports" cho Manager / Admin, quyền mở report theo role, giới hạn dữ liệu theo chi nhánh. Có **thay đổi hành vi về quyền** — đọc
-"Nâng cấp" trước khi cập nhật.
+Báo cáo cho quản lý theo chi nhánh (card Reports, POS Shift Report), siết quyền của Manager, sửa tên hàng tặng. Có **thay đổi hành vi về quyền** —
+đọc "Nâng cấp" trước khi cập nhật.
 
 ### Added
-- Card **Reports**: MYPOS Manager và MYPOS Admin đều có POS Register, Stock Ledger, Stock Projected Qty, General Ledger, Gross Profit;
-  ở Manager, "Stock Projected Qty" mở report bọc `Branch Stock Projected Qty`, ở Admin mở report chuẩn. Cashier / Kitchen không có, không mở được (cả bằng URL).
-- Quyền mở report bằng **Custom Role** (`mypos/setup/report_access.py`, after_install / after_migrate): không sửa bản ghi Report chuẩn.
-- Report bọc **Branch Stock Projected Qty** (module MYPOS, hiển thị "Stock Projected Qty"): cùng bộ lọc / cột / số liệu với report chuẩn
-  (gọi `execute` gốc), kho ép theo User Permission Warehouse của Manager; report chuẩn không lọc chi nhánh nên chỉ cho Admin.
-- `PERMS`: POS MANAGER — GL Entry, Stock Ledger Entry (Read, Report), Sales Invoice / Item (+Report), Pricing Rule / Promotional Scheme (S R W C),
-  danh mục tra cứu (Company, Currency, Warehouse, Price List, Mode of Payment, Cost Center, Item Group, UOM, Brand, Customer Group, Territory,
-  Loyalty Program, Item Tax Template: S R; POS Settings, Stock Settings: R), Product Bundle (R), Stock Entry / Stock Reconciliation (S R W C Sub),
-  Bin (R). System Manager — Read + Report trên POS Invoice, Sales Invoice, Stock Ledger Entry, GL Entry, Item.
-- Selfcheck `report_access_check` (tự dựng 2 chi nhánh thử): ma trận role × report, Manager A không thấy dữ liệu B ở 5 report và danh sách
-  GL Entry / Sales Invoice / Stock Ledger Entry / Bin. 33 test.
+- Card **Reports** ở workspace MYPOS Manager và MYPOS Admin: POS Shift Report, POS Register, Stock Ledger, Stock Projected Qty, General Ledger,
+  Gross Profit. Manager thấy dữ liệu của chi nhánh mình (User Permission), Admin / System Manager thấy mọi chi nhánh; Cashier / Kitchen không có
+  card và không mở được (kể cả gõ URL). Quyền mở report chuẩn bằng **Custom Role** (`mypos/setup/report_access.py`), không sửa bản ghi Report chuẩn.
+- **Stock Projected Qty giới hạn theo kho** cho Manager: report bọc `Branch Stock Projected Qty` (hiển thị "Stock Projected Qty") — cùng bộ lọc /
+  cột / số liệu với report chuẩn (gọi `execute` gốc), kho ép theo User Permission; report chuẩn (không lọc chi nhánh) chỉ cho Admin.
+- **POS Shift Report** (module MYPOS): mỗi dòng một ca — Opening / Closing Entry (mở được), POS Profile, Branch, Cashier, giờ mở / đóng
+  (ca mở: "Open"), thời lượng, số hóa đơn, số đơn hủy, Total Amount (grand_total), Cash (trừ tiền thối), Bank / QR, giá trị trung bình; biểu đồ
+  số hóa đơn theo giờ (posting_time), giờ cao điểm theo số hóa đơn và doanh thu. Gắn hóa đơn vào ca đúng như ERPNext đóng ca.
+- `PERMS` mới cho POS MANAGER (thay quyền của 4 role ERPNext đã bỏ): GL Entry, Stock Ledger Entry (Read, Report); Sales Invoice / Item /
+  POS Opening Entry (+Report); Pricing Rule / Promotional Scheme (S R W C); Company, Currency, Warehouse, Price List, Mode of Payment, Cost Center,
+  Item Group, UOM, Brand, Customer Group, Territory, Loyalty Program, Item Tax Template (S R); POS Settings, Stock Settings, Product Bundle, Bin (R);
+  Stock Entry / Stock Reconciliation (S R W C Sub). System Manager: Read + Report trên POS Invoice, Sales Invoice, Stock Ledger Entry, GL Entry,
+  Item, POS Opening Entry.
+- Selfcheck `report_access_check`, `pos_shift_report_check`, `gift_name_check` (tự dựng dữ liệu thử, tự dọn) → 34 test.
 
-### Thay đổi hành vi
-- **Manager chỉ còn role POS MANAGER** (bỏ Auditor, Sales User, Sales Manager, Stock User — trước đây cộng thêm ~137 report và quyền trên ~130
-  DocType). Code không tự gỡ role khỏi user (xem Nâng cấp).
-- Giới hạn chi nhánh của Manager nhờ **User Permission** (bảng ở `docs/rules/roles.md` §1). General Ledger của Manager là sổ theo chi nhánh
-  (không có dòng tài khoản dùng chung như Debtors). Stock Projected Qty chuẩn chỉ còn cho Admin.
+### Changed
+- **Manager chỉ còn role POS MANAGER**: bỏ `Auditor`, `Sales User`, `Sales Manager`, `Stock User` (trước đây cộng thêm ~137 report và quyền trên
+  ~130 DocType). Code KHÔNG tự gỡ role khỏi user (xem Nâng cấp).
+- Giới hạn chi nhánh của Manager nhờ **User Permission** (bảng `docs/rules/roles.md` §1). General Ledger của Manager là sổ theo chi nhánh (không có
+  dòng tài khoản dùng chung như Debtors).
+
+### Fixed
+- Dòng **hàng tặng** của khuyến mãi (Pricing Rule tặng hàng) hiện **tên món** thay vì mã; món có size hiện "<tên món gốc> · <size>" — giỏ `/pos`,
+  `/order`, chi tiết đơn, màn Pha chế, màn khách, hóa đơn in, "Đơn của tôi".
 
 ### Nâng cấp
-1. `bench --site <site> migrate` (card Reports, report mới, Custom Role, quyền) → `bench --site <site> clear-cache` → khởi động lại bench.
-2. Với MỖI Manager thật: gỡ 4 role `Auditor`, `Sales User`, `Sales Manager`, `Stock User`; tạo đủ User Permission theo `docs/rules/roles.md` §1
-   (Warehouse cho Bin / Stock Ledger Entry / Stock Entry / Stock Reconciliation; Account 6 tài khoản chi nhánh cho GL Entry; Cost Center cho
-   GL Entry + Sales Invoice). Site dev có seed: `tools/seed` s24 + s26 (`--stage 3 --only s24_staff_user,s26_user_permission`).
-3. `bench --site <site> execute mypos.selfcheck.report_access_check.check_report_access` — R5 liệt kê Manager thiếu User Permission.
+1. `bench --site <site> migrate` (card Reports, 2 report mới, Custom Role, quyền) → `bench --site <site> clear-cache`.
+2. Frontend đổi (hàng tặng): `cd apps/mypos/pos && npm run build`, rồi `bench build --app mypos`.
+3. Khởi động lại bench (`bench restart` hoặc dừng / chạy lại `bench start`).
+4. Với MỖI Manager thật: gỡ 4 role `Auditor`, `Sales User`, `Sales Manager`, `Stock User`; tạo User Permission theo `docs/rules/roles.md` §1
+   (Branch, POS Profile; Warehouse cho Bin / Stock Ledger Entry / Stock Entry / Stock Reconciliation; Account 6 tài khoản chi nhánh cho GL Entry;
+   Cost Center cho GL Entry + Sales Invoice). Site dev có seed: `tools/seed` s24 + s26 (`--stage 3 --only s24_staff_user,s26_user_permission`).
+5. `bench --site <site> execute mypos.selfcheck.check_everything.check_everything` — `report_access_check` R5 liệt kê Manager thiếu User Permission.
 
 ## [0.3.1] — 2026-11-30
 

@@ -14,6 +14,7 @@
 | General Ledger | GL Entry | Có | Có | Không | `build_match_conditions("GL Entry")`: User Permission Account (6 TK chi nhánh) + Cost Center áp cho GL Entry |
 | Gross Profit | Sales Invoice | Có | Có | Không | `build_match_conditions("Sales Invoice")`: User Permission POS Profile + Cost Center áp cho Sales Invoice (đầu phiếu) |
 | Stock Projected Qty — bản bọc `Branch Stock Projected Qty` (link của Manager) | Item | Có | Có (không có trong card Admin) | Không | Report của mypos: gọi `execute` chuẩn, ép kho theo User Permission Warehouse áp cho Bin (§4) |
+| POS Shift Report (mypos, §5) | POS Opening Entry | Có | Có | Không | Trong report: chỉ POS Profile đọc được theo User Permission (`frappe.get_list`); lọc Branch / POS Profile ngoài quyền → lỗi quyền |
 | Stock Projected Qty — chuẩn (link của Admin) | Item | **Không** | Có | Không | Không áp quyền (truy vấn thẳng Bin) → chỉ Admin |
 
 Danh sách Desk dưới Manager (chạy thật): `/app/gl-entry`, `/app/sales-invoice`, `/app/stock-ledger-entry`, `/app/bin` chỉ còn dữ liệu chi nhánh mình.
@@ -55,3 +56,22 @@ Danh sách Desk dưới Manager (chạy thật): `/app/gl-entry`, `/app/sales-in
   dữ liệu; hook ghi đè là toàn cục — mọi report đều đi qua hàm của mypos, xung đột với app khác cũng ghi đè cùng hàm (Frappe lấy hook cuối);
   chữ ký `run` đổi theo phiên bản Frappe. Monkeypatch `execute` của ERPNext: ảnh hưởng mọi nơi gọi hàm đó, mất khi ERPNext đổi module. Report bọc
   an toàn hơn vì giới hạn nằm ở chính `execute` của report được gọi.
+
+## 5. POS Shift Report (`mypos/mypos/report/pos_shift_report/`)
+
+- Bộ lọc: Branch (mặc định: Branch của user khi User Permission chỉ có một), POS Profile (gợi ý theo Branch), From / To Date (mặc định 7 ngày gần
+  nhất, tối đa 92 ngày), Cashier, Shift Status (All / Open / Closed). Ca thuộc khoảng ngày theo **giờ mở ca** (`period_start_date`).
+- **Gắn hóa đơn vào ca — đúng như ERPNext đóng ca** (`pos_closing_entry.build_invoice_query`, đã đọc mã 16.61):
+  - Ca đã đóng (POS Closing Entry đã submit): đúng danh sách `POS Closing Entry.pos_invoices` — vẫn đúng sau khi hóa đơn gộp thành Sales Invoice.
+  - Ca đang mở: POS Invoice cùng POS Profile, `owner` = Cashier của ca, docstatus 1, chưa gộp, Timestamp(`posting_date`, `posting_time`) trong
+    [giờ mở ca, hiện tại]. Đơn QR được tạo dưới user của ca nên thuộc ca.
+  - Biên: đơn nháp không tính; "Cancelled Invoices" = POS Invoice docstatus 2 (nháp hủy hoặc thu rồi hủy) cùng profile + owner, posting trong khoảng
+    ca; đơn trả hàng không đếm vào số hóa đơn nhưng có trong tổng (số âm) như phiếu đóng ca; ca qua nửa đêm so theo mốc thời gian đầy đủ; hóa đơn
+    ngoài giờ ca không thuộc ca nào. Một user mở ca ở 2 POS Profile cùng lúc: ERPNext chặn.
+- Tiền: Total Amount = tổng `grand_total` (sau CTKM + phụ thu, trước làm tròn); Cash = thanh toán Mode of Payment loại Cash − `change_amount`;
+  Bank / QR = mọi loại khác. Average = Total / số hóa đơn.
+- Biểu đồ: cột số hóa đơn theo giờ 0-23 của `posting_time` (giờ site Asia/Ho_Chi_Minh). Doanh thu theo giờ không vẽ chung trục (cột số hóa đơn sẽ
+  không đọc được) mà đưa vào report_summary: giờ cao điểm theo số hóa đơn và theo doanh thu.
+- Quyền: roles trong file JSON (POS MANAGER, System Manager); ref_doctype POS Opening Entry (+Report trong PERMS). Không phải System Manager: chỉ POS
+  Profile đọc được theo User Permission; lọc Branch / POS Profile ngoài quyền → lỗi quyền. Truy vấn qb có tham số.
+- Kiểm: `mypos.selfcheck.pos_shift_report_check.check_pos_shift_report`.

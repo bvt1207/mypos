@@ -32,9 +32,10 @@ def check_report_access():
 	from mypos.selfcheck.test_shop import zz_test_shop
 
 	WRAP = "Branch Stock Projected Qty"  # report bọc; hiển thị "Stock Projected Qty"
-	LABELS = ["POS Register", "Stock Ledger", "Stock Projected Qty", "General Ledger", "Gross Profit"]
-	MGR_REPORTS = ["POS Register", "Stock Ledger", WRAP, "General Ledger", "Gross Profit"]
-	STD_REPORTS = ["POS Register", "Stock Ledger", "Stock Projected Qty", "General Ledger", "Gross Profit"]
+	SHIFT = "POS Shift Report"  # report của mypos (kiểm chi tiết: pos_shift_report_check)
+	LABELS = [SHIFT, "POS Register", "Stock Ledger", "Stock Projected Qty", "General Ledger", "Gross Profit"]
+	MGR_REPORTS = [SHIFT, "POS Register", "Stock Ledger", WRAP, "General Ledger", "Gross Profit"]
+	STD_REPORTS = [SHIFT, "POS Register", "Stock Ledger", "Stock Projected Qty", "General Ledger", "Gross Profit"]
 	ADMIN_REPORTS = STD_REPORTS + [WRAP]  # System Manager mở được cả bản bọc (card Admin chỉ có bản chuẩn)
 	OUTSIDE = "Trial Balance"
 	PREFIX = "zz.test.rep"
@@ -214,10 +215,10 @@ def check_report_access():
 				if frappe.db.exists("Workspace", ws) else None
 
 		ok(report_links("MYPOS Manager") == MGR_REPORTS and report_links("MYPOS Manager", "label") == LABELS,
-			"R1 MYPOS Manager: 5 link, nhãn chuẩn, Stock Projected Qty -> bản bọc",
+			"R1 MYPOS Manager: 6 link (POS Shift Report + 5), nhãn chuẩn, Stock Projected Qty -> bản bọc",
 			f"{report_links('MYPOS Manager')} / {report_links('MYPOS Manager', 'label')}")
 		ok(report_links("MYPOS Admin") == STD_REPORTS and report_links("MYPOS Admin", "label") == LABELS,
-			"R1 MYPOS Admin: 5 report CHUẨN (không có bản bọc)", str(report_links("MYPOS Admin")))
+			"R1 MYPOS Admin: POS Shift Report + 5 report CHUẨN (không có bản bọc)", str(report_links("MYPOS Admin")))
 		for ws in ("MYPOS Cashier", "MYPOS Kitchen"):
 			ok(report_links(ws) == [], f"R1 {ws}: không có link Report", str(report_links(ws)))
 

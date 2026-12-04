@@ -59,6 +59,7 @@ Không cấp Cancel / Delete / Amend.
 | MYPOS Banner | R | — | S R W C |
 | Pricing Rule (0.4.0) | — | — | S R W C |
 | GL Entry (0.4.0, report) | — | — | R Report |
+| POS Opening Entry: thêm Report (0.4.0, POS Shift Report) | — | — | + Report |
 | Sales Invoice: thêm Report (0.4.0, report Gross Profit) | — | — | + Report |
 | Company, Currency, Warehouse, Price List, Mode of Payment, Cost Center, Item Group, UOM, Brand, Customer Group, Territory, Loyalty Program, Item Tax Template (0.4.0) | — | — | S R |
 | POS Settings, Stock Settings (0.4.0) | — | — | R |
@@ -69,7 +70,7 @@ Không cấp Cancel / Delete / Amend.
 | Stock Ledger Entry (0.4.0, report) | — | — | R Report |
 | Item: thêm Report (0.4.0, report Stock Projected Qty) | — | — | + Report |
 
-System Manager (0.4.0, khóa `ADMIN` trong `PERMS`): Read + Report trên POS Invoice, Sales Invoice, Stock Ledger Entry, GL Entry, Item —
+System Manager (0.4.0, khóa `ADMIN` trong `PERMS`): Read + Report trên POS Invoice, Sales Invoice, Stock Ledger Entry, GL Entry, Item, POS Opening Entry —
 để Admin mở đủ 5 report của card Reports (`reports.md`). Quyền mở report (Custom Role): `mypos/setup/report_access.py`.
 
 Nguồn sự thật là `PERMS` trong patch; sửa bảng này thì sửa cả patch.
