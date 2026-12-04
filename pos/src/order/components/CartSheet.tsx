@@ -198,7 +198,7 @@ export default function CartSheet({
 							<span className="qo-cart__label">Quà tặng kèm</span>
 							{gifts.map((g, i) => (
 								<div key={`${g.item_code}-${i}`} className="qo-gifts__row">
-									{g.qty}× {g.item_code}
+									{g.qty}× {g.item_name || g.item_code}
 								</div>
 							))}
 						</div>

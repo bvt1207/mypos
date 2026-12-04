@@ -95,6 +95,16 @@ Desk → MYPOS Option Group → New:
   - **Không dùng `is_cumulative`**: ERPNext cộng dồn qty qua các hóa đơn trước (đã thử trên bench: qty 1
     cũng được giảm 10%). **Không dùng `mixed_conditions`**: cộng chéo giữa các mã trong cùng luật. Không sửa Pricing Rule.
   - Luật tặng sản phẩm (`price_or_product_discount = Product`) **không gộp**: giữ theo từng dòng, ghi Error Log.
+  - **Hiển thị dòng hàng tặng (2026-12-04):** ERPNext thêm dòng tặng (`is_free_item = 1`) với `item_name` = `Item.item_name`. Mọi API trả cho
+    giao diện đổi tên dòng tặng qua MỘT hàm `pos_api._gift_names` / `_apply_gift_names`: biến thể → "<tên món gốc> · <size>" (size như SizeModal:
+    abbr, rỗng thì attribute_value), món thường → tên Item; `size` của dòng tặng = "" (đã nằm trong tên). Áp ở `_pricing_preview` (giỏ /pos,
+    /order, khóa `item_name`), `get_order_detail` (+ `is_free_item`), `get_kitchen_orders` (+ `is_free_item`), màn khách `_lines`,
+    "Đơn của tôi" (`customer_order_api._orders_payload`). Chỉ hiển thị: không đổi item_code, giá, tồn kho, cờ Gửi pha chế.
+  - **Biến thể được tặng** (đã đọc mã ERPNext 16.61, `pricing_rule/utils.py::get_product_discount_rule`): `same_item = 1` → tặng đúng mã dòng đã mua
+    (mua M tặng M; luật đặt trên món gốc áp cho mọi size, `utils.py:147-152`) → tồn / định mức của biến thể đó; `same_item = 0` → tặng CỐ ĐỊNH
+    `free_item` của luật, không theo size khách mua. Kiểm: `gift_name_check`.
+  - Dòng tặng do ERPNext thêm **không có** `custom_send_to_kitchen` (chỉ dòng từ giỏ được ghi) → coi là "cần pha chế" (trống = 1), kể cả món
+    có cờ Gửi pha chế = 0 (vd. bánh tặng hiện ở màn Pha chế). Tồn đọng, chưa sửa.
   - Giá mỗi đơn vị sau giảm giống nhau trên mọi dòng cùng mã → tổng không lệch so với 1 dòng qty tổng.
   - Khi insert/save/submit, ERPNext chạy lại `set_missing_values(for_validate=True)`;
     dùng lại luật đã ghi trong `pricing_rules` — **đã test Pass trên bench (`5b17b6c`)**: tổng hóa đơn thật (sau tạo và sau `pay_cash`) khớp preview ở mọi ca.

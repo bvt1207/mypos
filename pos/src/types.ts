@@ -356,6 +356,8 @@ export interface PricingPreviewItem {
 	saved: number;
 	rules: { name: string; title: string }[];
 	is_free_item: number;
+	/** Tên hiển thị do server trả; dòng tặng: "<tên món gốc> · <size>" (dòng tặng không có trong menu). */
+	item_name?: string;
 }
 
 export interface PricingPreview {

@@ -98,9 +98,11 @@ def _require_display_user():
 def _lines(invoice):
 	"""Dòng món: tên, size, tùy chọn (kèm giá phụ thu), qty, giá sau CTKM, thành tiền gồm phụ thu."""
 	from ..doctype.mypos_option_group.option_resolver import read_line_options
-	from .pos_api import _size_labels
+	from .pos_api import _gift_names, _size_labels
 
 	sizes = _size_labels([row.item_code for row in invoice.items])
+	# Hàng tặng: "<tên món gốc> · <size>" (size đã nằm trong tên -> size = "").
+	gift_names = _gift_names([row.item_code for row in invoice.items if cint(row.get("is_free_item"))])
 	out = []
 	for row in invoice.items:
 		free = cint(row.get("is_free_item"))
@@ -110,8 +112,8 @@ def _lines(invoice):
 		rate = 0 if free else flt(row.rate)
 		out.append(
 			{
-				"item_name": row.item_name or row.item_code,
-				"size": sizes.get(row.item_code, ""),
+				"item_name": (gift_names.get(row.item_code) if free else None) or row.item_name or row.item_code,
+				"size": "" if free else sizes.get(row.item_code, ""),
 				"qty": qty,
 				"options": options,
 				"price_list_rate": flt(row.price_list_rate),

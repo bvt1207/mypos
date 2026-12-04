@@ -512,16 +512,20 @@ def _orders_payload(s, rows, groups=None):
 	lines = frappe.get_all(
 		"POS Invoice Item",
 		filters={"parent": ["in", names], "parenttype": "POS Invoice"},
-		fields=["parent", "idx", "item_code", "item_name", "qty", "amount", "options", "sugar_level", "ice_level"],
+		fields=["parent", "idx", "item_code", "item_name", "qty", "amount", "options", "sugar_level", "ice_level",
+			"is_free_item"],
 		order_by="parent asc, idx asc",
 	)
 	sizes = P._size_labels([ln.item_code for ln in lines])
+	# Hàng tặng: "<tên món gốc> · <size>", size đã nằm trong tên (P._gift_names). Không trả item_code cho khách.
+	gift_names = P._gift_names([ln.item_code for ln in lines if cint(ln.is_free_item)])
 	by_parent = {}
 	for ln in lines:
+		gift = cint(ln.is_free_item)
 		by_parent.setdefault(ln.parent, []).append(
 			{
-				"item_name": ln.item_name,
-				"size": sizes.get(ln.item_code, ""),
+				"item_name": (gift_names.get(ln.item_code) or ln.item_name) if gift else ln.item_name,
+				"size": "" if gift else sizes.get(ln.item_code, ""),
 				"qty": flt(ln.qty),
 				"amount": flt(ln.amount),
 				"options": read_line_options(ln.options, ln.sugar_level, ln.ice_level),

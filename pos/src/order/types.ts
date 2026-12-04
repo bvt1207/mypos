@@ -95,6 +95,8 @@ export interface PreviewLine {
 	saved: number;
 	rules: Array<{ title: string }>;
 	is_free_item: number;
+	/** Tên hiển thị do server trả; dòng tặng: "<tên món gốc> · <size>". */
+	item_name?: string;
 }
 
 export interface Preview {

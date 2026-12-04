@@ -58,6 +58,8 @@ def check_everything(include_write=True, only=None):
 		("kitchen_flag_check", "check_kitchen_flag"),
 		("kitchen_mixed_check", "check_kitchen_mixed"),
 		("bundle_capacity_check", "check_bundle_capacity"),
+		# dòng hàng tặng hiện tên món (+ size), không hiện mã (2026-12-04)
+		("gift_name_check", "check_gift_names"),
 	]
 	FAIL_RE = re.compile(r"^\s*FAIL\b", re.M)
 	PASS_RE = re.compile(r"^\s*(?:PASS\b|OK\s)", re.M)

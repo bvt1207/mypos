@@ -46,10 +46,11 @@ Quy ước mỗi script:
 | | `kitchen_flag_check.check_kitchen_flag` (cờ "Gửi pha chế" = 0: không vào bếp, đơn chỉ món này → Sẵn sàng) | Quán thử + user tạm POS KITCHEN |
 | | `kitchen_mixed_check.check_kitchen_mixed` (đơn hỗn hợp) | Quán thử |
 | | `bundle_capacity_check.check_bundle_capacity` (số ly bundle = min nguyên liệu, theo từng size, "Hết: …") | Quán thử + tồn tạm |
+| | `gift_name_check.check_gift_names` (dòng hàng tặng hiện tên món / "<món gốc> · <size>", tặng đúng biến thể đã mua; preview /pos + /order, màn khách, đơn nháp, chi tiết đơn, Pha chế) | Quán thử + biến thể tạm |
 | Công cụ | `test_shop.zz_test_shop` (dựng / dọn / liệt kê quán thử), `check_everything.check_everything` (chạy gộp) | — |
 
-Tổng: 1 điều kiện nền + 3 chỉ đọc + 4 ghi không cần quán + 23 ghi quán thử = 31 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
-`remove_api_key_patch_check`; 0.3.0: thêm 6 test tồn kho / Gửi pha chế; 0.3.1: `desktop_icon_check` → `dock_check`).
+Tổng: 1 điều kiện nền + 3 chỉ đọc + 4 ghi không cần quán + 24 ghi quán thử = 32 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
+`remove_api_key_patch_check`; 0.3.0: thêm 6 test tồn kho / Gửi pha chế; 0.3.1: `desktop_icon_check` → `dock_check`; 2026-12-04: thêm `gift_name_check`).
 
 Tồn tạm (`stock_fixture.zz_stock_fixture`): món `ZZTEST-*-<mã>` quản lý tồn + Bin ở kho của POS Profile thử, ghi thẳng `Bin.actual_qty`
 (KHÔNG tạo Stock Entry / sổ kho / bút toán), Product Bundle tạm; dọn Bin + Product Bundle trước khi dọn quán thử. `zz_test_shop("list")`

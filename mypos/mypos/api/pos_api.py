@@ -534,6 +534,42 @@ def _size_labels(item_codes):
 	)
 	return {r.item_code: r.size or "" for r in rows}
 
+
+def _gift_names(item_codes):
+	"""{item_code: tên hiển thị dòng HÀNG TẶNG} — "<tên món gốc> · <size>" cho biến thể (vd. "Cà phê sữa · M"),
+	tên Item cho món thường. Size cùng nhãn với SizeModal / giỏ (`_size_labels`: abbr, rỗng thì attribute_value).
+
+	Dòng tặng do ERPNext tự thêm (Pricing Rule tặng hàng) nên không có trong menu; chỉ dùng để hiển thị, không đổi
+	item_code / giá / tồn kho. Hai truy vấn Item + một truy vấn size cho cả danh sách.
+	"""
+	codes = list({c for c in item_codes if c})
+	if not codes:
+		return {}
+	items = frappe.get_all("Item", filters={"name": ["in", codes]}, fields=["name", "item_name", "variant_of"])
+	templates = list({i.variant_of for i in items if i.variant_of})
+	template_names = dict(frappe.get_all("Item", filters={"name": ["in", templates]},
+		fields=["name", "item_name"], as_list=True)) if templates else {}
+	sizes = _size_labels(codes)
+	out = {}
+	for i in items:
+		base = (template_names.get(i.variant_of) if i.variant_of else None) or i.item_name or i.name
+		size = sizes.get(i.name, "")
+		out[i.name] = f"{base} · {size}" if size else base
+	return out
+
+
+def _apply_gift_names(lines, code_key="item_code"):
+	"""Dòng có `is_free_item`: `item_name` = tên hàng tặng (`_gift_names`), `size` = "" (size đã nằm trong tên, tránh in lặp)."""
+	gifts = [ln for ln in lines if cint(ln.get("is_free_item"))]
+	if not gifts:
+		return lines
+	names = _gift_names([ln.get(code_key) for ln in gifts])
+	for ln in gifts:
+		ln["item_name"] = names.get(ln.get(code_key)) or ln.get("item_name") or ln.get(code_key)
+		if "size" in ln:
+			ln["size"] = ""
+	return lines
+
 def _record_redemption(invoice, points=None):
 	"""Ghi dòng điểm âm khi đơn có đổi điểm."""
 	if points is None:
@@ -999,8 +1035,11 @@ def _pricing_preview(profile, rows, cust, effective_price_list, mode, redeem_poi
 				"saved": (plr - rate) * flt(row.qty),
 				"rules": [{"name": n, "title": titles.get(n, n)} for n in rules],
 				"is_free_item": free,
+				# Tên hiển thị (dòng tặng không có trong menu nên frontend không tự tra được tên).
+				"item_name": row.get("item_name") or row.item_code,
 			}
 		)
+	_apply_gift_names(out_items)
 
 	return {
 		"items": out_items,
@@ -1599,9 +1638,11 @@ def get_order_detail(invoice_name):
 			"discount_percentage": flt(row.discount_percentage),
 			"pricing_rules": get_applied_pricing_rules(row.get("pricing_rules")),
 			"send_to_kitchen": 0 if row.get("custom_send_to_kitchen") == 0 else 1,
+			"is_free_item": cint(row.get("is_free_item")),
 		}
 		for row in invoice.items
 	]
+	_apply_gift_names(items)
 
 	payments = [
 		{
@@ -1901,7 +1942,7 @@ def get_kitchen_orders(status=None, limit=100):
 		"POS Invoice Item",
 		filters={"parent": ["in", names], "parenttype": "POS Invoice"},
 		fields=["parent", "idx", "item_code", "item_name", "qty",
-			"sugar_level", "ice_level", "options"]
+			"sugar_level", "ice_level", "options", "is_free_item"]
 		+ (["custom_send_to_kitchen"] if frappe.get_meta("POS Invoice Item").has_field("custom_send_to_kitchen") else []),
 		order_by="parent asc, idx asc",
 	)
@@ -1918,7 +1959,9 @@ def get_kitchen_orders(status=None, limit=100):
 			"options": read_line_options(r.get("options"), r.sugar_level, r.ice_level),
 			# Cờ "Gửi pha chế" (2026-11-29): 0 = món lấy tại quầy, màn Pha chế chỉ ghi chú, không in tem.
 			"send_to_kitchen": 0 if r.get("custom_send_to_kitchen") == 0 else 1,
+			"is_free_item": cint(r.is_free_item),
 		})
+	_apply_gift_names([ln for lines in by_parent.values() for ln in lines])
 
 	# Pha chế thuần (KITCHEN, không phải thu ngân / quản lý): ẩn đơn không có món nào cần pha chế.
 	if roles["kitchen"] and not roles["cashier"] and not roles["manager"]:

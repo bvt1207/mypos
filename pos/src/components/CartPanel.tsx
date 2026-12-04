@@ -346,7 +346,7 @@ export default function CartPanel({
 								<div className="pos-cart-line__row">
 									<div className="pos-cart-line__main">
 										<span className="pos-cart-line__name">
-											<span className="pos-cart-line__name-text">{p.item_code}</span>
+											<span className="pos-cart-line__name-text">{p.item_name || p.item_code}</span>
 										</span>
 										<span className="pos-cart-line__promos">
 											<PromoChip
