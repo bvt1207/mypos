@@ -65,7 +65,10 @@ mypos/dock/      Dock "mypos" (rail trái Desk)
 
 ## Status
 
-Phiên bản **0.3.1**: thêm Dock "mypos" (nút MYPOS trên rail trái của Desk Frappe 16.61, mở Sidebar MYPOS lọc theo role), bỏ Desktop Icon
+Phiên bản **0.4.0**: card Reports cho Manager / Admin (POS Register, Stock Ledger, Stock Projected Qty, General Ledger, Gross Profit) với
+quyền theo role và dữ liệu giới hạn theo chi nhánh qua User Permission; Manager chỉ còn role POS MANAGER. Nâng cấp từ 0.3.x: CHANGELOG mục "Nâng cấp"
+(migrate, clear-cache, restart, gỡ 4 role ERPNext + tạo User Permission cho Manager thật).
+Bản 0.3.1: thêm Dock "mypos" (nút MYPOS trên rail trái của Desk Frappe 16.61, mở Sidebar MYPOS lọc theo role), bỏ Desktop Icon
 (chế độ lưới icon Frappe đang loại bỏ); nâng cấp từ 0.3.0: migrate + clear-cache, xóa tay `apps/mypos/mypos/desktop_icon/` trên bench cũ.
 Bản 0.3.0: tồn khả dụng trên `/pos` theo kho của POS Profile (món Product Bundle hiện số ly tối đa theo định mức), chặn bán vượt
 tồn ở server (đơn nháp giữ chỗ, hai thu ngân cùng bán món cuối chỉ một đơn thành công), cờ "Gửi pha chế" trên dòng MYPOS Menu (màn Pha chế

@@ -3,6 +3,36 @@
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); số phiên bản theo [SemVer](https://semver.org/lang/vi/)
 (trước 1.0.0: tăng số giữa khi có thay đổi phá vỡ tương thích).
 
+## [0.4.0] — 2026-12-04
+
+Card "Reports" cho Manager / Admin, quyền mở report theo role, giới hạn dữ liệu theo chi nhánh. Có **thay đổi hành vi về quyền** — đọc
+"Nâng cấp" trước khi cập nhật.
+
+### Added
+- Card **Reports**: workspace MYPOS Manager — POS Register, Stock Ledger, MYPOS Stock Projected Qty, General Ledger, Gross Profit;
+  MYPOS Admin — 5 report chuẩn + MYPOS Stock Projected Qty. Cashier / Kitchen không có, không mở được (cả bằng URL).
+- Quyền mở report bằng **Custom Role** (`mypos/setup/report_access.py`, after_install / after_migrate): không sửa bản ghi Report chuẩn.
+- Report bọc **MYPOS Stock Projected Qty** (module MYPOS): report chuẩn không lọc chi nhánh; bản bọc ép kho theo User Permission.
+- `PERMS`: POS MANAGER — GL Entry, Stock Ledger Entry (Read, Report), Sales Invoice / Item (+Report), Pricing Rule / Promotional Scheme (S R W C),
+  danh mục tra cứu (Company, Currency, Warehouse, Price List, Mode of Payment, Cost Center, Item Group, UOM, Brand, Customer Group, Territory,
+  Loyalty Program, Item Tax Template: S R; POS Settings, Stock Settings: R), Product Bundle (R), Stock Entry / Stock Reconciliation (S R W C Sub),
+  Bin (R). System Manager — Read + Report trên POS Invoice, Sales Invoice, Stock Ledger Entry, GL Entry, Item.
+- Selfcheck `report_access_check` (tự dựng 2 chi nhánh thử): ma trận role × report, Manager A không thấy dữ liệu B ở 5 report và danh sách
+  GL Entry / Sales Invoice / Stock Ledger Entry / Bin. 33 test.
+
+### Thay đổi hành vi
+- **Manager chỉ còn role POS MANAGER** (bỏ Auditor, Sales User, Sales Manager, Stock User — trước đây cộng thêm ~137 report và quyền trên ~130
+  DocType). Code không tự gỡ role khỏi user (xem Nâng cấp).
+- Giới hạn chi nhánh của Manager nhờ **User Permission** (bảng ở `docs/rules/roles.md` §1). General Ledger của Manager là sổ theo chi nhánh
+  (không có dòng tài khoản dùng chung như Debtors). Stock Projected Qty chuẩn chỉ còn cho Admin.
+
+### Nâng cấp
+1. `bench --site <site> migrate` (card Reports, report mới, Custom Role, quyền) → `bench --site <site> clear-cache` → khởi động lại bench.
+2. Với MỖI Manager thật: gỡ 4 role `Auditor`, `Sales User`, `Sales Manager`, `Stock User`; tạo đủ User Permission theo `docs/rules/roles.md` §1
+   (Warehouse cho Bin / Stock Ledger Entry / Stock Entry / Stock Reconciliation; Account 6 tài khoản chi nhánh cho GL Entry; Cost Center cho
+   GL Entry + Sales Invoice). Site dev có seed: `tools/seed` s24 + s26 (`--stage 3 --only s24_staff_user,s26_user_permission`).
+3. `bench --site <site> execute mypos.selfcheck.report_access_check.check_report_access` — R5 liệt kê Manager thiếu User Permission.
+
 ## [0.3.1] — 2026-11-30
 
 Điều hướng Desk theo Frappe 16.61. Không đổi DocType, quyền, API, frontend.

@@ -1,41 +1,40 @@
-# Module Rules: Report chuẩn trong card "Reports" (mypos 0.4.0)
+# Module Rules: Report trong card "Reports" (mypos 0.4.0)
 
-> Code: `mypos/setup/report_access.py` (Custom Role), `mypos/setup/roles.py` (`PERMS`: quyền Read / Report trên ref_doctype),
-> `mypos/mypos/workspace/mypos_manager/`, `mypos_admin/` (card Reports). Kiểm: `mypos.selfcheck.report_access_check.check_report_access`.
-> Đã đọc mã Frappe / ERPNext 16.61 và chạy thật trên site DEV 2026-12-04.
+> Code: `mypos/setup/report_access.py` (Custom Role), `mypos/setup/roles.py` (`PERMS`), report bọc
+> `mypos/mypos/report/mypos_stock_projected_qty/`, workspace `mypos_manager` / `mypos_admin` (card Reports).
+> Kiểm: `mypos.selfcheck.report_access_check.check_report_access` (tự dựng 2 chi nhánh thử, không SKIP vì thiếu dữ liệu).
+> Đã đọc mã Frappe / ERPNext 16.61 và chạy thật trên site DEV 2026-12-04 (Manager tạm chi nhánh Lê Lợi / Nguyễn Huệ).
 
-## 1. Report và quyền
+## 1. Report, quyền, giới hạn chi nhánh
 
-| Report (ERPNext) | Loại | ref_doctype | POS MANAGER | System Manager (Admin) | POS CASHIER / POS KITCHEN | Lọc chi nhánh với Manager |
-|---|---|---|---|---|---|---|
-| POS Register | Script | POS Invoice | Có | Có | Không | **Có** — User Permission POS Profile (`pos_register.py` dùng `get_query(..., ignore_permissions=False)`), đã chạy thật |
-| Stock Ledger | Script | Stock Ledger Entry | Có | Có | Không | **Có** — chỉ khi User Permission Warehouse áp cho Stock Ledger Entry (`stock_ledger.py` `get_allowed_docs_for_doctype`), đã chạy thật |
-| Stock Projected Qty | Script | Item | Có | Có | Không | **Không** — truy vấn thẳng Bin; Manager thấy tồn MỌI kho (cảnh báo §3) |
-| General Ledger | Script | GL Entry | **Không** | Có | Không | Không lọc (`frappe.db.sql`) → chỉ Admin |
-| Gross Profit | Script | Sales Invoice | **Không** | Có | Không | Không lọc → chỉ Admin |
+| Report | ref_doctype | POS MANAGER | System Manager (Admin) | Cashier / Kitchen | Giới hạn chi nhánh với Manager (đã chạy thật) |
+|---|---|---|---|---|---|
+| POS Register | POS Invoice | Có | Có | Không | User Permission POS Profile (`get_query(ignore_permissions=False)`) |
+| Stock Ledger | Stock Ledger Entry | Có | Có | Không | User Permission Warehouse áp cho Stock Ledger Entry (`stock_ledger.py` `get_allowed_docs_for_doctype`); lọc sang kho khác → 0 dòng |
+| General Ledger | GL Entry | Có | Có | Không | `build_match_conditions("GL Entry")`: User Permission Account (6 TK chi nhánh) + Cost Center áp cho GL Entry |
+| Gross Profit | Sales Invoice | Có | Có | Không | `build_match_conditions("Sales Invoice")`: User Permission POS Profile + Cost Center áp cho Sales Invoice (đầu phiếu) |
+| MYPOS Stock Projected Qty (bọc) | Item | Có | Có | Không | Report của mypos: gọi `execute` chuẩn, ép kho theo User Permission Warehouse áp cho Bin; chọn kho khác → lỗi quyền |
+| Stock Projected Qty (chuẩn) | Item | **Không** | Có | Không | Không áp quyền (truy vấn thẳng Bin) → chỉ Admin |
 
-Sau này: report riêng của mypos cho sổ cái / lãi gộp có lọc chi nhánh (thay General Ledger / Gross Profit cho Manager).
+Danh sách Desk dưới Manager (chạy thật): `/app/gl-entry`, `/app/sales-invoice`, `/app/stock-ledger-entry`, `/app/bin` chỉ còn dữ liệu chi nhánh mình.
 
-## 2. Cơ chế (Frappe 16.61)
+## 2. Giới hạn đã biết (chấp nhận, quyết định 2026-12-04)
 
-- Mở report (`frappe.desk.query_report.get_report_doc`, cũng là kiểm tra khi gõ URL `/app/query-report/<tên>`):
-  (1) `Report.is_permitted()`: user có một role trong bảng roles; nếu có **Custom Role** cho report thì danh sách đó THAY THẾ bảng gốc;
-  (2) quyền **report** trên `ref_doctype`. Script report truy vấn thẳng DB nên các DocType khác (Bin, Account, Warehouse...) không bị kiểm.
+- **General Ledger của Manager là sổ THEO CHI NHÁNH, không phải sổ đầy đủ**: chỉ các dòng trên 6 tài khoản riêng của chi nhánh. Dòng trên tài khoản
+  dùng chung toàn công ty (Debtors, Stock Adjustment, Temporary Opening...) KHÔNG hiện (vd. công nợ của hóa đơn gộp). Sổ đầy đủ: Admin.
+- **Gross Profit / danh sách Sales Invoice**: "Apply Strict User Permissions" = 0 (giữ nguyên, không bật) → Sales Invoice có `cost_center` hoặc
+  `pos_profile` TRỐNG lọt qua User Permission, Manager mọi chi nhánh thấy. Hóa đơn từ POS luôn có cả hai (gộp khi đóng ca). Sales Invoice tạo tay
+  ngoài POS: nhớ điền Cost Center + POS Profile. Selfcheck R5 in WARN khi phát hiện.
+- Thiếu User Permission ở Manager nào → report tương ứng hiện mọi chi nhánh (User Permission là cấu hình theo user; `roles.md` §1). Selfcheck R5 liệt kê.
+- Sau này: report riêng của mypos cho sổ / lãi gộp có lọc chi nhánh đầy đủ (gồm tài khoản dùng chung).
+
+## 3. Cơ chế (Frappe 16.61)
+
+- Mở report (`frappe.desk.query_report.get_report_doc`, cũng là kiểm tra khi gõ URL `/app/query-report/<tên>`): (1) `Report.is_permitted()` —
+  role trong bảng roles, nếu có **Custom Role** thì danh sách đó THAY THẾ bảng gốc; (2) quyền **report** trên `ref_doctype`. Script report truy vấn thẳng
+  DB nên DocType khác không bị kiểm; giới hạn dữ liệu chỉ có khi report tự áp User Permission (bảng §1).
 - Link Report trên workspace / sidebar hiện theo `DeskViews.get_allowed_reports` (có đọc Custom Role).
-- mypos dùng **Custom Role** (không sửa bản ghi Report chuẩn — ERPNext nạp lại Report từ file khi cập nhật). `setup_report_access`
-  (after_install / after_migrate): chưa có Custom Role → tạo = roles gốc ∪ role mypos (giữ quyền của role ERPNext khác); đã có → chỉ thêm
-  role thiếu. Không xóa role nào.
-- Quyền ref_doctype trong `PERMS` (chỉ Read / Report): POS MANAGER — Stock Ledger Entry (Read, Report), Item (+Report), POS Invoice (Report, có từ
-  trước); System Manager — Read + Report trên POS Invoice, Sales Invoice, Stock Ledger Entry, GL Entry, Item (DocPerm chuẩn 16.61 không cấp).
-- ⚠ Read trên Stock Ledger Entry cho phép Manager mở danh sách `/app/stock-ledger-entry`; có User Permission Warehouse áp cho Stock Ledger Entry thì
-  danh sách cũng chỉ còn kho chi nhánh (đã chạy thật). Manager KHÔNG có quyền trên GL Entry.
-- Role ERPNext gán thêm cho user (Auditor, Stock User, Sales User, Sales Manager...) cộng thêm quyền: user Manager có các role này mở được
-  nhiều report khác (đã chạy thật: 137 report). Hướng dẫn gỡ: `roles.md` §1.
-
-## 3. Giới hạn theo chi nhánh cho Manager (cấu hình, không phải code)
-
-- User Permission (seed `tools/seed` s26 làm cho user thử): Branch + POS Profile (mọi DocType) và **Warehouse của chi nhánh, "Applicable For" =
-  Stock Ledger Entry** (cùng Bin, Stock Entry, Stock Reconciliation). Thiếu dòng Stock Ledger Entry → Stock Ledger hiện mọi kho.
-- Stock Projected Qty: không có cách chuẩn đặt Warehouse mặc định theo user mà không sửa report lõi (query report chỉ tự điền Company; đã đọc
-  `query_report.js`). Manager nên chọn Warehouse của chi nhánh ở bộ lọc; dữ liệu kho khác vẫn xem được.
-- Admin / System Manager: không đặt User Permission → thấy mọi chi nhánh.
+- `setup_report_access` (after_install / after_migrate): chưa có Custom Role → tạo = roles gốc ∪ role mypos; đã có → thêm role thiếu; gỡ đúng các role
+  trong `REPORT_ROLES_REMOVE` (POS MANAGER khỏi Stock Projected Qty chuẩn). Không sửa bản ghi Report chuẩn (ERPNext nạp lại từ file khi cập nhật).
+- Report bọc `MYPOS Stock Projected Qty` (module MYPOS, roles trong file JSON): cột / số liệu của report chuẩn; System Manager không giới hạn;
+  người khác không có User Permission Warehouse cho Bin → lỗi, không trả dữ liệu. Phụ thuộc chữ ký `execute(filters)` của ERPNext (selfcheck bắt khi đổi).

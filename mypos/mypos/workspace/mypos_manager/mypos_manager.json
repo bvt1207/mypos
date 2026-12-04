@@ -164,11 +164,11 @@
    "type": "Link"
   },
   {
-   "description": "Sales by POS profile, stock movements and projected stock (your branch).",
+   "description": "Sales, stock and branch ledger — limited to your branch.",
    "hidden": 0,
    "is_query_report": 0,
    "label": "Reports",
-   "link_count": 3,
+   "link_count": 5,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -198,16 +198,38 @@
   {
    "hidden": 0,
    "is_query_report": 1,
-   "label": "Stock Projected Qty",
+   "label": "MYPOS Stock Projected Qty",
    "link_count": 0,
-   "link_to": "Stock Projected Qty",
+   "link_to": "MYPOS Stock Projected Qty",
    "link_type": "Report",
    "onboard": 0,
    "report_ref_doctype": "Item",
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "General Ledger",
+   "link_count": 0,
+   "link_to": "General Ledger",
+   "link_type": "Report",
+   "onboard": 0,
+   "report_ref_doctype": "GL Entry",
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Gross Profit",
+   "link_count": 0,
+   "link_to": "Gross Profit",
+   "link_type": "Report",
+   "onboard": 0,
+   "report_ref_doctype": "Sales Invoice",
+   "type": "Link"
   }
  ],
- "modified": "2026-12-04 10:00:00.000000",
+ "modified": "2026-12-04 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "MYPOS",
  "name": "MYPOS Manager",

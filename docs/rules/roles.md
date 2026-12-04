@@ -15,8 +15,24 @@
 như các role khác. Quyền vẫn tối thiểu: chỉ Read `MYPOS Menu`, `MYPOS Buzzer`, `MYPOS Option Group` (§2); API bán
 hàng bị chặn ở backend (§8). `role.json` + `ROLES` đặt sẵn 1.
 
-Role ERPNext gán **kèm** cho user MANAGER (không tạo trong code, gán tay khi tạo user):
-`Auditor`, `Sales User`, `Sales Manager`, `Stock User`.
+**Từ 0.4.0 (2026-12-04): user Manager CHỈ có role `POS MANAGER`.** Trước đây gán kèm `Auditor`, `Sales User`, `Sales Manager`, `Stock User`
+— các role này cộng thêm quyền trên ~130 DocType và ~137 report (đã đo thật), trái nguyên tắc "Manager chỉ mở report được cấp".
+Quyền Manager cần dùng nay nằm trong `PERMS` (§2: danh mục tra cứu, Pricing Rule / Promotional Scheme, kho, report).
+Code app KHÔNG tự gỡ role khỏi user. Site đang có Manager với 4 role trên: quản trị gỡ tay (User → Roles → bỏ chọn 4 role → Save);
+user thử của seed: `tools/seed` s24 tự gỡ.
+
+**User Permission bắt buộc cho mỗi Manager** (thiếu dòng nào → report / danh sách tương ứng hiện dữ liệu MỌI chi nhánh; selfcheck
+`report_access_check` R5 in WARN). Seed s26 tạo cho user thử; Manager thật: tạo tay trên Desk → User Permission:
+
+| Allow | Giá trị | Apply To All Document Types | Applicable For |
+|---|---|---|---|
+| Branch | chi nhánh | có | — |
+| POS Profile | POS Profile chi nhánh | có | — |
+| Warehouse | kho chi nhánh | không | Bin, Stock Ledger Entry, Stock Entry, Stock Reconciliation (mỗi loại một dòng) |
+| Account | từng tài khoản riêng của chi nhánh (Cash, Bank, Stock, Sales, COGS, Write Off) | không | GL Entry |
+| Cost Center | Cost Center chi nhánh | không | GL Entry; Sales Invoice (2 dòng) |
+
+Không đặt User Permission cho System Manager / Admin (thấy mọi chi nhánh). Chi tiết report: `reports.md`.
 
 ## 2. Bảng quyền (permlevel 0; S=Select R=Read W=Write C=Create Sub=Submit)
 
@@ -42,6 +58,13 @@ Không cấp Cancel / Delete / Amend.
 | MYPOS Order QR | R | — | S R W C |
 | MYPOS Banner | R | — | S R W C |
 | Pricing Rule (0.4.0) | — | — | S R W C |
+| GL Entry (0.4.0, report) | — | — | R Report |
+| Sales Invoice: thêm Report (0.4.0, report Gross Profit) | — | — | + Report |
+| Company, Currency, Warehouse, Price List, Mode of Payment, Cost Center, Item Group, UOM, Brand, Customer Group, Territory, Loyalty Program, Item Tax Template (0.4.0) | — | — | S R |
+| POS Settings, Stock Settings (0.4.0) | — | — | R |
+| Product Bundle (0.4.0, chỉ xem định mức) | — | — | R |
+| Stock Entry, Stock Reconciliation (0.4.0) | — | — | S R W C Sub |
+| Bin (0.4.0) | — | — | R |
 | Promotional Scheme (0.4.0) | — | — | S R W C |
 | Stock Ledger Entry (0.4.0, report) | — | — | R Report |
 | Item: thêm Report (0.4.0, report Stock Projected Qty) | — | — | + Report |

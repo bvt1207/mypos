@@ -45,6 +45,8 @@ _INVOICE = ["select", "read", "write", "create", "submit"]
 # Giữ cờ: hàm này không tắt cờ đã bật, và cờ vẫn cho MANAGER dùng Report view của POS Invoice. CASHIER không cần.
 _INVOICE_MANAGER = _INVOICE + ["report"]
 _MASTER_RW = ["select", "read", "write", "create"]
+_LOOKUP = ["select", "read"]  # danh mục chỉ để chọn trong ô Link (0.4.0)
+_STOCK_DOC = ["select", "read", "write", "create", "submit"]  # chứng từ kho, không Cancel / Delete (0.4.0)
 
 # role -> {doctype: [ptype, ...]}
 PERMS = {
@@ -79,10 +81,11 @@ PERMS = {
 		"MYPOS Buzzer": _MASTER_RW,
 		"Account": _MASTER_RW,
 		"Customer": _MASTER_RW,
-		"Item": _MASTER_RW,
 		"POS Invoice": _INVOICE_MANAGER,
 		"POS Invoice Merge Log": _INVOICE,
-		"Sales Invoice": _INVOICE,
+		# 0.4.0: + "report" cho report Gross Profit (ref_doctype Sales Invoice); dữ liệu lọc theo chi nhánh bằng User Permission
+		# POS Profile + Cost Center trên Sales Invoice (docs/rules/reports.md).
+		"Sales Invoice": _INVOICE + ["report"],
 		"Address": ["read", "write", "create"],
 		"Contact": ["read", "write", "create"],
 		"Branch": _MASTER_RW,
@@ -93,9 +96,24 @@ PERMS = {
 		"Pricing Rule": _MASTER_RW,
 		"Promotional Scheme": _MASTER_RW,
 		# 0.4.0: card Reports (docs/rules/reports.md). Script report chỉ kiểm quyền Report trên ref_doctype:
-		# Stock Ledger -> Stock Ledger Entry, Stock Projected Qty -> Item, POS Register -> POS Invoice (đã có "report").
+		# Stock Ledger -> Stock Ledger Entry, General Ledger -> GL Entry, MYPOS Stock Projected Qty -> Item,
+		# POS Register -> POS Invoice (đã có "report"), Gross Profit -> Sales Invoice (ở trên).
+		# Dữ liệu chi nhánh khác bị chặn bằng User Permission của từng Manager (Warehouse / Account / Cost Center), roles.md §1.
 		"Stock Ledger Entry": ["read", "report"],
+		"GL Entry": ["read", "report"],
 		"Item": _MASTER_RW + ["report"],
+		# 0.4.0 nhóm a (thay quyền của 4 role ERPNext đã bỏ): tra danh mục ở form POS Profile / Item / Customer.
+		**{dt: _LOOKUP for dt in (
+			"Company", "Currency", "Warehouse", "Price List", "Mode of Payment", "Cost Center", "Item Group", "UOM",
+			"Brand", "Customer Group", "Territory", "Loyalty Program", "Item Tax Template",
+		)},
+		"POS Settings": ["read"],
+		"Stock Settings": ["read"],
+		# 0.4.0 nhóm b: định mức chỉ xem; nhập / kiểm kho chi nhánh (User Permission Warehouse áp cho 2 DocType này).
+		"Product Bundle": ["read"],
+		"Stock Entry": _STOCK_DOC,
+		"Stock Reconciliation": _STOCK_DOC,
+		"Bin": ["read"],
 	},
 	# 0.4.0: Admin = System Manager xem đủ 5 report của card Reports. DocPerm chuẩn của ERPNext 16.61 không cho System Manager
 	# quyền Read / Report trên các ref_doctype này (đã kiểm trên site). Chỉ Read + Report, không ghi.

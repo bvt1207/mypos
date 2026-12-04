@@ -22,7 +22,6 @@ Quy ước mỗi script:
 | **Ghi, chỉ user tạm** | `apps_screen_roles_check.check_apps_screen_roles` (ô MYPOS + điểm đến theo từng role) | Không |
 | | `kitchen_desk_check.check_kitchen_desk` (KITCHEN vào Desk, chặn API bán hàng) | Không |
 | | `dock_check.check_dock` (0.3.1: Dock "mypos" khớp file, rail + Sidebar MYPOS theo từng role) | Không |
-| | `report_access_check.check_report_access` (0.4.0: card Reports, Custom Role, ma trận role × report, phạm vi chi nhánh POS Register / Stock Ledger) | Không (R5 cần >= 2 POS Profile có Branch, thiếu -> SKIP) |
 | | `remove_api_key_patch_check.check_remove_api_key_patch` (patch xóa field SePay cũ: sạch sau migrate, chạy lại không lỗi, giả lập site cũ) | Không (tạo / xóa cột tạm trên Branch) |
 | **Ghi, quán thử** (tự dựng nếu không truyền tham số) | `branch_profile_check.check_branch_profile` | Quán thử |
 | | `walk_in_customer_check.check_walk_in_customer` | Quán thử |
@@ -47,10 +46,11 @@ Quy ước mỗi script:
 | | `kitchen_flag_check.check_kitchen_flag` (cờ "Gửi pha chế" = 0: không vào bếp, đơn chỉ món này → Sẵn sàng) | Quán thử + user tạm POS KITCHEN |
 | | `kitchen_mixed_check.check_kitchen_mixed` (đơn hỗn hợp) | Quán thử |
 | | `bundle_capacity_check.check_bundle_capacity` (số ly bundle = min nguyên liệu, theo từng size, "Hết: …") | Quán thử + tồn tạm |
+| | `report_access_check.check_report_access` (0.4.0: card Reports, Custom Role, ma trận role × report, Manager A không thấy dữ liệu B ở 5 report + danh sách GL Entry / Sales Invoice / Stock Ledger Entry / Bin, kể cả khi cố lọc sang B) | 2 quán thử + Cost Center / kho / TK / hóa đơn tạm |
 | | `gift_name_check.check_gift_names` (dòng hàng tặng hiện tên món / "<món gốc> · <size>", tặng đúng biến thể đã mua; preview /pos + /order, màn khách, đơn nháp, chi tiết đơn, Pha chế) | Quán thử + biến thể tạm |
 | Công cụ | `test_shop.zz_test_shop` (dựng / dọn / liệt kê quán thử), `check_everything.check_everything` (chạy gộp) | — |
 
-Tổng: 1 điều kiện nền + 3 chỉ đọc + 5 ghi không cần quán + 24 ghi quán thử = 33 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
+Tổng: 1 điều kiện nền + 3 chỉ đọc + 4 ghi không cần quán + 25 ghi quán thử = 33 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
 `remove_api_key_patch_check`; 0.3.0: thêm 6 test tồn kho / Gửi pha chế; 0.3.1: `desktop_icon_check` → `dock_check`; 2026-12-04: thêm `gift_name_check`; 0.4.0: thêm `report_access_check`).
 
 Tồn tạm (`stock_fixture.zz_stock_fixture`): món `ZZTEST-*-<mã>` quản lý tồn + Bin ở kho của POS Profile thử, ghi thẳng `Bin.actual_qty`

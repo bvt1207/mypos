@@ -30,8 +30,6 @@ def check_everything(include_write=True, only=None):
 		("apps_screen_roles_check", "check_apps_screen_roles"),
 		# mypos 0.3.1: Dock "mypos" (rail Desk) + Sidebar MYPOS lọc theo role (docs/rules/workspace.md §2)
 		("dock_check", "check_dock"),
-		# mypos 0.4.0: card Reports + quyền mở report theo role (docs/rules/reports.md)
-		("report_access_check", "check_report_access"),
 		("kitchen_desk_check", "check_kitchen_desk"),
 		("remove_api_key_patch_check", "check_remove_api_key_patch"),
 	]
@@ -62,6 +60,8 @@ def check_everything(include_write=True, only=None):
 		("bundle_capacity_check", "check_bundle_capacity"),
 		# dòng hàng tặng hiện tên món (+ size), không hiện mã (2026-12-04)
 		("gift_name_check", "check_gift_names"),
+		# mypos 0.4.0: card Reports, quyền mở report, giới hạn chi nhánh (tự dựng 2 chi nhánh thử; docs/rules/reports.md)
+		("report_access_check", "check_report_access"),
 	]
 	FAIL_RE = re.compile(r"^\s*FAIL\b", re.M)
 	PASS_RE = re.compile(r"^\s*(?:PASS\b|OK\s)", re.M)

@@ -8,9 +8,10 @@ bảng roles của Report, NHƯNG nếu có bản ghi **Custom Role** cho report
 Vì sao Custom Role, không sửa Report: bản ghi Report chuẩn được ERPNext nạp lại từ file khi migrate / cập nhật -> sửa bảng roles
 sẽ bị ghi đè. Custom Role là bản ghi riêng của site, Frappe không ghi đè.
 
-Quy tắc (idempotent, CHỈ THÊM, không xóa role nào):
+Quy tắc (idempotent; chỉ thêm, trừ danh sách gỡ REPORT_ROLES_REMOVE do chính mypos từng thêm):
 - Report chưa có Custom Role -> tạo Custom Role = roles gốc của Report ∪ REPORT_ROLES[report] (giữ quyền của role ERPNext khác).
 - Đã có Custom Role (do mypos hoặc admin tạo) -> chỉ thêm role còn thiếu trong REPORT_ROLES[report].
+- Role trong REPORT_ROLES_REMOVE[report] có trong Custom Role -> gỡ (chỉ các role đó).
 - Report không tồn tại / bị tắt -> bỏ qua, in cảnh báo.
 Gọi từ after_install (lỗi ném ra) và after_migrate (lỗi ghi Error Log).
 """
@@ -19,15 +20,20 @@ import frappe
 
 from mypos.setup.roles import ADMIN, MANAGER
 
-# report -> role mypos cần thêm. Manager chỉ 3 report có lọc / mặc định theo chi nhánh (quyết định 2026-12-04):
-# POS Register (User Permission POS Profile), Stock Ledger (User Permission Warehouse áp cho Stock Ledger Entry),
-# Stock Projected Qty (KHÔNG lọc chi nhánh — cảnh báo trong docs). General Ledger / Gross Profit: chỉ Admin (không lọc chi nhánh).
+# report -> role mypos cần có (quyết định 2026-12-04, bản 0.4.0). Manager mở 4 report chuẩn có lọc theo chi nhánh bằng
+# User Permission (đã chạy thật, docs/rules/reports.md): POS Register (POS Profile), Stock Ledger (Warehouse -> Stock Ledger Entry),
+# General Ledger (Account + Cost Center -> GL Entry), Gross Profit (POS Profile + Cost Center -> Sales Invoice).
+# Stock Projected Qty chuẩn KHÔNG lọc chi nhánh -> chỉ Admin; Manager dùng report bọc "MYPOS Stock Projected Qty" (roles trong file JSON).
 REPORT_ROLES = {
 	"POS Register": (MANAGER, ADMIN),
 	"Stock Ledger": (MANAGER, ADMIN),
-	"Stock Projected Qty": (MANAGER, ADMIN),
-	"General Ledger": (ADMIN,),
-	"Gross Profit": (ADMIN,),
+	"General Ledger": (MANAGER, ADMIN),
+	"Gross Profit": (MANAGER, ADMIN),
+	"Stock Projected Qty": (ADMIN,),
+}
+# report -> role mypos từng thêm nay phải GỠ khỏi Custom Role (chỉ gỡ đúng các role này, không đụng role khác).
+REPORT_ROLES_REMOVE = {
+	"Stock Projected Qty": (MANAGER,),  # 0.4.0 bản đầu cấp cho Manager; report không lọc chi nhánh
 }
 
 
@@ -36,7 +42,7 @@ def _report_roles(report):
 		fields=["role"], order_by="idx asc")]
 
 
-def _ensure_report(report, wanted):
+def _ensure_report(report, wanted, remove=()):
 	"""Trả True nếu có ghi DB."""
 	if not frappe.db.exists("Report", report):
 		print(f"[mypos_reports] Bỏ qua {report}: Report không tồn tại")
@@ -44,7 +50,7 @@ def _ensure_report(report, wanted):
 	ref_doctype = frappe.db.get_value("Report", report, "ref_doctype")
 	name = frappe.db.get_value("Custom Role", {"report": report}, "name")
 	if not name:
-		roles = list(dict.fromkeys(_report_roles(report) + list(wanted)))
+		roles = [r for r in dict.fromkeys(_report_roles(report) + list(wanted)) if r not in remove]
 		frappe.get_doc({"doctype": "Custom Role", "report": report, "ref_doctype": ref_doctype,
 			"roles": [{"role": r} for r in roles]}).insert(ignore_permissions=True)
 		print(f"[mypos_reports] Tạo Custom Role cho {report}: {roles}")
@@ -52,12 +58,15 @@ def _ensure_report(report, wanted):
 	doc = frappe.get_doc("Custom Role", name)
 	have = {r.role for r in doc.roles}
 	missing = [r for r in wanted if r not in have]
-	if not missing:
+	drop = [r for r in remove if r in have]
+	if not missing and not drop:
 		return False
 	for r in missing:
 		doc.append("roles", {"role": r})
+	if drop:
+		doc.set("roles", [d for d in doc.roles if d.role not in drop])
 	doc.save(ignore_permissions=True)
-	print(f"[mypos_reports] Thêm role vào Custom Role {report}: {missing}")
+	print(f"[mypos_reports] Custom Role {report}: thêm {missing}, gỡ {drop}")
 	return True
 
 
@@ -65,7 +74,7 @@ def setup_report_access(raise_errors=False):
 	changed = 0
 	for report, wanted in REPORT_ROLES.items():
 		try:
-			if _ensure_report(report, wanted):
+			if _ensure_report(report, wanted, REPORT_ROLES_REMOVE.get(report, ())):
 				frappe.db.commit()
 				changed += 1
 		except Exception:
