@@ -107,8 +107,10 @@ def check_report_access():
 		return email
 
 	frappe.set_user("Administrator")
+	# ERPNext 16.61 chặn MỘT Cashier mở ca ở 2 POS Profile cùng lúc ("Cashier is currently assigned to another POS"):
+	# quán A mở ca bằng Administrator (test_shop), quán B không mở ca ở đây — thu ngân tạm của B tự mở ca bên dưới.
 	for _k in ("A", "B"):
-		s = zz_test_shop("create")
+		s = zz_test_shop("create", open_shift=(_k == "A"))
 		if not s.get("ok"):
 			for done in shops:
 				zz_test_shop("drop", done["tag"])
@@ -142,15 +144,31 @@ def check_report_access():
 				"company": company, "is_group": 0, "account_type": "Income Account"}).insert(ignore_permissions=True).name
 			made["acc"].append(acc)
 			br[k] = {"shop": s, "cc": cc, "wh": wh, "acc": acc, "profile": s["pos_profile"]}
+		# thu ngân tạm của B (cũng là user "Cashier" của ma trận R3): thuộc Applicable for Users của profile B, mở ca B
+		cashier = mkuser("cashier", ["POS CASHIER"])
+		prof_b = frappe.get_doc("POS Profile", br["B"]["profile"])
+		prof_b.append("applicable_for_users", {"user": cashier, "default": 1})
+		prof_b.save(ignore_permissions=True)
+		sb = br["B"]["shop"]
+		frappe.get_doc({"doctype": "POS Opening Entry", "period_start_date": frappe.utils.now_datetime(), "posting_date": nowdate(),
+			"company": company, "pos_profile": br["B"]["profile"], "user": cashier,
+			"balance_details": [{"mode_of_payment": sb["mop_cash"], "opening_amount": 0}]}).insert(ignore_permissions=True).submit()
 		frappe.db.commit()
+		frappe.clear_cache(user=cashier)
+		br["A"]["seller"], br["B"]["seller"] = "Administrator", cashier
 
 		# dữ liệu từng chi nhánh
 		for k, b in br.items():
 			s = b["shop"]
-			r = P.create_draft_order([{"item_code": s["item"], "qty": 1, "options": []}], "Take Away", customer_name=s["walk_in"],
-				mode_of_payment=s["mop_cash"], branch_name=s["branch"], price_list=s["price_list"])
-			P.pay_cash(r["invoice_name"])
-			b["pos_invoice"] = r["invoice_name"]
+
+			def _sell(s=s):
+				r = P.create_draft_order([{"item_code": s["item"], "qty": 1, "options": []}], "Take Away", customer_name=s["walk_in"],
+					mode_of_payment=s["mop_cash"], branch_name=s["branch"], price_list=s["price_list"])
+				P.pay_cash(r["invoice_name"])
+				return r["invoice_name"]
+
+			b["pos_invoice"] = as_user(b["seller"], _sell)
+			frappe.db.commit()
 			sr = frappe.get_doc({"doctype": "Stock Reconciliation", "company": company, "purpose": "Stock Reconciliation",
 				"items": [{"item_code": stock_item, "warehouse": b["wh"], "qty": 5, "valuation_rate": 1000}],
 				"cost_center": b["cc"]})
@@ -179,7 +197,6 @@ def check_report_access():
 					"apply_to_all_doctypes": 0 if app else 1, "applicable_for": app}).insert(ignore_permissions=True)
 			mgr[k] = u
 		sysmgr = mkuser("sysmgr", ["System Manager"])
-		cashier = mkuser("cashier", ["POS CASHIER"])
 		kitchen = mkuser("kitchen", ["POS KITCHEN"])
 		frappe.db.commit()
 		for u in users_made:
@@ -337,16 +354,6 @@ def check_report_access():
 				except Exception as e:  # noqa: BLE001
 					frappe.db.rollback()
 					print(f"WARN chưa dọn được {dt} {n}: {str(e)[:120]}")
-		for e in [x for x in users_made if frappe.db.exists("User", x)]:
-			try:
-				for up in frappe.get_all("User Permission", filters={"user": e}, pluck="name"):
-					retry(frappe.delete_doc, "User Permission", up, force=1, ignore_permissions=True)
-				for c in frappe.get_all("Contact", filters={"user": e}, pluck="name"):
-					retry(frappe.delete_doc, "Contact", c, force=1, ignore_permissions=True)
-				retry(frappe.delete_doc, "User", e, force=1, ignore_permissions=True)
-			except Exception as ex:  # noqa: BLE001
-				frappe.db.rollback()
-				print(f"WARN chưa xóa được user {e}: {str(ex)[:100]}")
 		# món tồn kho tạm (thuộc Item Group của quán A) + kho / TK / Cost Center tạm: dọn TRƯỚC quán thử
 		try:
 			for code in made["items"]:
@@ -368,4 +375,15 @@ def check_report_access():
 				zz_test_shop("drop", s["tag"])
 			except Exception as ex:  # noqa: BLE001
 				print(f"WARN dọn quán thử {s['tag']}: {str(ex)[:120]}")
+		# user tạm SAU quán thử (ca của quán B mang user thu ngân tạm)
+		for e in [x for x in users_made if frappe.db.exists("User", x)]:
+			try:
+				for up in frappe.get_all("User Permission", filters={"user": e}, pluck="name"):
+					retry(frappe.delete_doc, "User Permission", up, force=1, ignore_permissions=True)
+				for c in frappe.get_all("Contact", filters={"user": e}, pluck="name"):
+					retry(frappe.delete_doc, "Contact", c, force=1, ignore_permissions=True)
+				retry(frappe.delete_doc, "User", e, force=1, ignore_permissions=True)
+			except Exception as ex:  # noqa: BLE001
+				frappe.db.rollback()
+				print(f"WARN chưa xóa được user {e}: {str(ex)[:100]}")
 		print(f"KẾT QUẢ: {sum(results)}/{len(results)} PASS")
