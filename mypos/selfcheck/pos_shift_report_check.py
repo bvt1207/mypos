@@ -121,15 +121,16 @@ def check_pos_shift_report():
 		prof_b.save(ignore_permissions=True)
 		frappe.db.commit()
 
-		# A1: ca đã đóng hôm qua
+		# A1: ca đã đóng "hôm qua". ERPNext 16.61 không cho bán trong ca mở từ ngày trước ("POS Opening Entry ... is outdated",
+		# sales_invoice.validate_pos_opening_entry) -> mở ca + bán LÚC NÀY, rồi mới lùi giờ mở ca + giờ hóa đơn về hôm qua, rồi đóng ca.
 		yday = add_days(nowdate(), -1)
-		a1 = opening(A["pos_profile"], "Administrator", get_datetime(f"{yday} 07:00:00"), A["mop_cash"])
-		a1_inv = []
-		for hhmm in ("08:15:00", "12:30:00", "19:45:00"):
-			n = sell(A, "Administrator")
+		a1 = opening(A["pos_profile"], "Administrator", now_datetime(), A["mop_cash"])
+		a1_inv = [sell(A, "Administrator") for _i in range(3)]
+		frappe.db.set_value("POS Opening Entry", a1, {"period_start_date": get_datetime(f"{yday} 07:00:00"), "posting_date": yday},
+			update_modified=False)
+		for n, hhmm in zip(a1_inv, ("08:15:00", "12:30:00", "19:45:00")):
 			frappe.db.set_value("POS Invoice", n, {"posting_date": yday, "posting_time": hhmm,
 				"custom_kitchen_status": "Đã hoàn thành"}, update_modified=False)
-			a1_inv.append(n)
 		frappe.db.commit()
 		from erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry import make_closing_entry_from_opening
 
