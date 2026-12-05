@@ -22,8 +22,34 @@
 | Tạo chứng từ trả qua Desk / REST / `make_sales_return` | Không | Không | Không | Không |
 | Hủy chứng từ trả | Không (không có Cancel) | Không | Chỉ Administrator / role có Cancel chuẩn | Không |
 
-- Màn Đơn hàng **không có tab / bộ lọc riêng** cho đơn đã trả (bỏ 2026-12-05): đơn đã trả vẫn trong "Đã thanh toán", chỉ có huy hiệu
-  "Đã trả một phần / Đã trả toàn bộ" trên thẻ và chi tiết (tiền hoàn, chứng từ trả, lý do, người, In phiếu).
+## 1b. Giao diện: tab "Đã trả" + in phiếu trả (chốt 2026-12-05, thay bản "bỏ tab")
+
+- **Luồng:** đơn đủ điều kiện có nút "Trả đơn" (không đủ → nút khóa + lý do `return_block_reason`) → hộp chọn dòng / số lượng (dòng khóa mờ +
+  lý do, không vượt số còn trả được) → "Hoàn tiền mặt X" do server tính → lý do bắt buộc → xác nhận → `return_order` trả `return_name` →
+  giao diện **tự chuyển sang tab "Đã trả"**, chọn chứng từ vừa tạo, mở phiếu trả **bắt buộc in** → In → "Đã in phiếu trả thành công".
+- **Tab "Đã trả" = danh sách CHỨNG TỪ TRẢ** (không phải đơn gốc): `pos_api.get_orders(status="returned")` (ca hiện tại + Lịch sử của quản lý),
+  `get_orders_shift.returns` + `get_orders_summary.counts.returned` (số đếm cập nhật cùng poll / realtime như các tab khác). Đơn gốc ở
+  "Đã thanh toán" với huy hiệu "Đã trả một phần / Đã trả toàn bộ". Không có bộ lọc phụ.
+- Thẻ chứng từ: số chứng từ, giờ trả, tiền hoàn (âm), "Trả cho #<đơn gốc>", người thực hiện (`return_by_name`), Đã in / Chưa in.
+- Chi tiết chứng từ: món đã trả (tên, size, số lượng, thành tiền), tổng hoàn tiền mặt, lý do, người + giờ, đơn tham chiếu (bấm → tab "Đã thanh toán",
+  chọn đơn gốc), trạng thái in, nút In / In lại.
+- Đơn gốc: mỗi dòng chứng từ trả có trạng thái in + nút **"Chi tiết"** → tab "Đã trả", chọn đúng chứng từ. Deep link `/pos/orders?ret=<chứng từ>`
+  (giữ khi tải lại trang).
+
+**In phiếu trả = y hệt hóa đơn thường** (đã đọc code 2026-12-05):
+
+| | Hóa đơn thường (sau thanh toán) | Phiếu trả (sau khi trả) |
+|---|---|---|
+| Mở tự động, bắt buộc | `ReceiptModal forced`: không ×, không Esc / bấm nền | Giống |
+| Trước khi bấm In | Không đóng được | Giống |
+| Sau khi bấm In (afterprint) | Có "Bỏ qua in" + xác nhận; in xong → "Đã in … thành công" rồi tự đóng | Giống; ghi `custom_receipt_printed` = 1 (+ giờ / người) qua `return_api.mark_return_printed` |
+| Cờ "đã in" ở server | **Không có** | **Có** (để thẻ / chi tiết hiện Đã in / Chưa in — yêu cầu riêng của tab "Đã trả") |
+| In lại | Nút "In" ở chi tiết | Nút "In lại" ở chi tiết; mỗi lần in cập nhật giờ / người in cuối |
+| Chặn đóng ca khi chưa in | **Không** | **Không** (giữ đúng quy tắc đơn thường; selfcheck R18 kiểm) |
+
+- Trường hợp biên: [Inference] trình duyệt chỉ báo hộp thoại in đã đóng (`afterprint`), KHÔNG biết giấy có ra máy in không — bấm Hủy trong hộp
+  thoại in / máy in lỗi / mất máy in vẫn tính là "Đã in" (đơn thường cũng vậy). Thoát giữa chừng (tải lại / đóng tab / "Bỏ qua in") → chứng từ giữ
+  "Chưa in", in lại từ tab "Đã trả". Gọi `mark_return_printed` lỗi mạng → hiện lỗi, chứng từ vẫn "Chưa in", in lại được.
 - Đơn được trả khi: đơn bán đã thu tiền (docstatus 1, `is_return` 0, status `Paid` hoặc `Credit Note Issued`), **chưa gộp**, thuộc **ca đang
   mở** của POS Profile (`owner` = thu ngân của ca, giờ ghi sổ ≥ giờ mở ca), POS Profile có Mode of Payment loại **Cash**.
   Ca đã đóng / đơn đã gộp → "xử lý trả hàng ngoài MYPOS (kế toán)". Không có ca mở → chặn.

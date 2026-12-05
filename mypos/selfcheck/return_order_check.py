@@ -23,6 +23,8 @@ def check_return_order():
 	R15 giảm hóa đơn 3,33%: trả một phần nhiều lần, tổng hoàn = đã thu (không lệch 1 đồng).
 	R16 đổi điểm: trả một phần bị chặn; trả toàn bộ hoàn đủ điểm đã đổi, điểm tích còn 0.
 	R17 quản lý / thu ngân chi nhánh A không trả / xem được đơn chi nhánh B; thu ngân B trả được.
+	R19 tab "Đã trả": return_order trả mã chứng từ; danh sách chỉ chứng từ trả (không đơn gốc), thẻ (đơn gốc, tiền âm, người, giờ, Chưa in),
+	    số đếm (summary + get_orders_shift), chi tiết chứng từ, ghi "Đã in" (quyền + chi nhánh + chỉ chứng từ trả), Lịch sử, chi nhánh khác không thấy.
 	R18 đóng ca thật (ERPNext commit khi gộp; dọn phiếu đóng ca / Merge Log / Sales Invoice + khôi phục Allow Negative Stock): tiền mặt kỳ vọng = bán - hoàn; gộp OK, credit note trỏ hóa đơn hợp nhất; sổ kho ròng đúng.
 	"""
 	import time
@@ -464,6 +466,51 @@ def check_return_order():
 		res = ret(cashier_b, nb, {fxb["codes"]["STK"]: 1})
 		ok("R17 thu ngân B trả được đơn chi nhánh B (ca của mình)", round(res["refund"]) == 10000)
 
+		# R19 tab "Đã trả" + trạng thái in phiếu trả (0.5.0)
+		n19 = paid(A, [L(CF, 2)])
+		res = ret(cashier, n19, {CF: 1})
+		rn = res.get("return_name")
+		ok("R19 return_order trả về mã chứng từ trả (để giao diện chuyển sang tab Đã trả)",
+			bool(rn) and doc(rn).is_return and doc(rn).return_against == n19, str(res))
+		returned_rows = as_user(cashier, P.get_orders, status="returned", limit=200)
+		names_ret = {o["name"] for o in returned_rows}
+		all_returns = all(cint(frappe.db.get_value("POS Invoice", n, "is_return")) for n in names_ret)
+		paid_names = {o["name"] for o in as_user(cashier, P.get_orders, status="paid", limit=200)}
+		ok("R19 tab Đã trả: chỉ chứng từ trả (có chứng từ vừa tạo, không có đơn gốc); tab Đã thanh toán không có chứng từ trả",
+			rn in names_ret and n19 not in names_ret and all_returns and rn not in paid_names and n19 in paid_names)
+		row = next((o for o in returned_rows if o["name"] == rn), {})
+		ok("R19 thẻ chứng từ trả: đơn gốc, tiền hoàn âm, người trả, giờ trả, Chưa in",
+			row.get("return_against") == n19 and round(flt(row.get("amount"))) == -30000 and row.get("custom_return_by") == cashier
+			and row.get("return_by_name") and row.get("custom_return_at") and not cint(row.get("custom_receipt_printed")), str(row))
+		summ = as_user(cashier, P.get_orders_summary)
+		shift_pack = as_user(cashier, P.get_orders_shift)
+		ok("R19 số đếm tab Đã trả = số chứng từ trả của ca (get_orders_summary + get_orders_shift dùng cho poll)",
+			summ["counts"].get("returned") == len(names_ret) and {o["name"] for o in shift_pack.get("returns", [])} == names_ret,
+			f"{summ['counts']} / {len(names_ret)}")
+		dr = as_user(cashier, P.get_order_detail, rn)
+		ok("R19 chi tiết chứng từ trả: món đã trả, tiền hoàn, lý do, người / giờ, đơn tham chiếu, Chưa in",
+			dr["is_return"] and dr["return_against"] == n19 and len(dr["items"]) == 1 and abs(dr["items"][0]["qty"]) == 1
+			and dr["return_reason"] and dr["return_by"] == cashier and dr["return_at"] and not dr["receipt_printed"], str(dr.get("items")))
+		bad_k, _m = fails(kitchen, RA.mark_return_printed, rn, exc=frappe.PermissionError)
+		bad_b, _m = fails(cashier_b, RA.mark_return_printed, rn, exc=frappe.DoesNotExistError)
+		bad_o, _m = fails(cashier, RA.mark_return_printed, n19)
+		ok("R19 ghi 'Đã in': pha chế bị từ chối, thu ngân chi nhánh khác không thấy, đơn gốc (không phải chứng từ trả) bị từ chối",
+			bad_k and bad_b and bad_o)
+		as_user(cashier, RA.mark_return_printed, rn)
+		frappe.db.commit()
+		printed_row = next((o for o in as_user(cashier, P.get_orders, status="returned", limit=200) if o["name"] == rn), {})
+		orig_ret = next((r for r in as_user(cashier, P.get_order_detail, n19)["returns"] if r["name"] == rn), {})
+		ok("R19 sau khi in: chứng từ 'Đã in' (danh sách, chi tiết, dòng chứng từ ở đơn gốc), có giờ + người in",
+			cint(printed_row.get("custom_receipt_printed")) and as_user(cashier, P.get_order_detail, rn)["receipt_printed"]
+			and orig_ret.get("printed") and frappe.db.get_value("POS Invoice", rn, "custom_receipt_printed_by") == cashier)
+		ok("R19 thu ngân chi nhánh B không thấy chứng từ trả của A trong tab Đã trả",
+			rn not in {o["name"] for o in as_user(cashier_b, P.get_orders, status="returned", limit=200)})
+		hist = as_user(mgr_a, P.get_orders, status="returned", scope="history", from_date=nowdate(), to_date=nowdate(), limit=200)
+		hsum = as_user(mgr_a, P.get_orders_summary, scope="history", from_date=nowdate(), to_date=nowdate())
+		ok("R19 Lịch sử (quản lý): tab Đã trả có chứng từ, không có đơn gốc; đếm khớp",
+			rn in {o["name"] for o in hist} and n19 not in {o["name"] for o in hist} and hsum["counts"].get("returned") == len(hist),
+			f"{hsum['counts']} / {len(hist)}")
+
 		# R18 đóng ca chi nhánh B. ERPNext commit trong lúc gộp -> thiết lập tạm phải khôi phục tay (finally), phiếu đóng ca dọn ở finally ngoài.
 		nb2 = as_user(cashier_b, paid, B, [L(fxb["codes"]["STK"], 3)])
 		ret(mgr_b, nb2, {fxb["codes"]["STK"]: 1})
@@ -485,6 +532,7 @@ def check_return_order():
 			n_ret = sum(1 for x in ce.pos_invoices if x.is_return)
 			ok("R18 đóng ca: gom cả 2 chứng từ trả; tiền mặt kỳ vọng = 10.000 + 30.000 - 10.000 - 10.000 = 20.000",
 				n_ret == 2 and round(exp_cash) == 20000, f"chứng từ trả {n_ret} / tiền mặt {exp_cash}")
+			unprinted = frappe.db.count("POS Invoice", {"pos_profile": B["pos_profile"], "is_return": 1, "custom_receipt_printed": 0})
 			for p in ce.payment_reconciliation:
 				p.closing_amount = p.expected_amount
 			ce.flags.ignore_permissions = True
@@ -493,6 +541,8 @@ def check_return_order():
 			cons = frappe.db.get_value("POS Invoice", nb2, "consolidated_invoice")
 			rcons = frappe.db.get_value("POS Invoice", {"is_return": 1, "return_against": nb2}, "consolidated_invoice")
 			si_ret = frappe.db.get_value("Sales Invoice", rcons, ["is_return", "return_against"], as_dict=True) if rcons else None
+			ok("R18 chứng từ trả 'Chưa in' KHÔNG chặn đóng ca (như hóa đơn thường: in bắt buộc chỉ ở giao diện, không có chốt đóng ca)",
+				unprinted == 2 and frappe.db.get_value("POS Closing Entry", ce.name, "docstatus") == 1, f"chưa in {unprinted}")
 			ok("R18 gộp OK: credit note (Sales Invoice trả) trỏ hóa đơn hợp nhất của đơn gốc",
 				bool(cons) and si_ret and si_ret.is_return and si_ret.return_against == cons, f"{cons} / {rcons} / {si_ret}")
 			sle = flt(frappe.db.sql("""select sum(actual_qty) from `tabStock Ledger Entry` where item_code=%s and is_cancelled=0

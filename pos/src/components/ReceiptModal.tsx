@@ -118,13 +118,17 @@ export default function ReceiptModal({ order, kind = "customer", forced = false,
 	if (done) {
 		actions = (
 			<div className="pos-receipt-done pos-no-print" role="status">
-				Đã in hóa đơn thành công
+				{isReturn ? "Đã in phiếu trả thành công" : "Đã in hóa đơn thành công"}
 			</div>
 		);
 	} else if (confirmSkip) {
 		actions = (
 			<div className="pos-receipt-skip pos-no-print">
-				<p>Đơn đã thanh toán nhưng chưa in hóa đơn. Bỏ qua?</p>
+				<p>
+					{isReturn
+						? "Đã hoàn tiền nhưng chưa in phiếu trả (chứng từ giữ trạng thái \"Chưa in\"). Bỏ qua?"
+						: "Đơn đã thanh toán nhưng chưa in hóa đơn. Bỏ qua?"}
+				</p>
 				<div className="pos-receipt-actions">
 					<button type="button" className="pos-btn" onClick={() => setConfirmSkip(false)}>
 						Quay lại

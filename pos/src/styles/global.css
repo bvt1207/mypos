@@ -184,6 +184,59 @@ body {
 	color: var(--pos-error);
 }
 
+.pos-tag--printed {
+	background: var(--pos-success-soft);
+	color: var(--pos-success);
+}
+
+.pos-order-card--return {
+	border-left: 3px solid var(--pos-error);
+}
+
+.pos-order-card__price--return {
+	color: var(--pos-error);
+}
+
+.pos-order-card__by {
+	font-size: 12px;
+	color: var(--pos-text-muted);
+}
+
+.pos-order-detail__total--return strong {
+	color: var(--pos-error);
+}
+
+.pos-return-info {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 10px 0;
+	border-top: 1px dashed var(--pos-border);
+	font-size: 13px;
+}
+
+.pos-return-info > div {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.pos-return-info > div > span {
+	color: var(--pos-text-muted);
+}
+
+.pos-link {
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--pos-primary);
+	font: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+	cursor: pointer;
+	min-height: 32px;
+}
+
 .pos-muted {
 	color: var(--pos-text-muted);
 	font-size: 13px;

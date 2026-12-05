@@ -159,7 +159,7 @@ export const api = {
 	getOrdersSummary: (query: OrdersQuery = {}) => call<OrdersSummary>("get_orders_summary", { ...query }),
 	/** Orders, Ca hiện tại: Draft + Đã thanh toán + bộ đếm trong MỘT request (thay 3 request). */
 	getOrdersShift: (limit: number) =>
-		call<{ drafts: OrderSummary[]; paid: OrderSummary[]; summary: OrdersSummary }>("get_orders_shift", { limit }),
+		call<{ drafts: OrderSummary[]; paid: OrderSummary[]; returns?: OrderSummary[]; summary: OrdersSummary }>("get_orders_shift", { limit }),
 	/** Phiên bản thay đổi của POS Profile (server chỉ đọc Redis) — lib/changes.ts. */
 	getPosChanges: (signal?: AbortSignal) =>
 		call<{ profile: string; v: string }>("get_pos_changes", {}, { signal }),
@@ -190,6 +190,9 @@ export const api = {
 	/** request_id: UUID sinh mỗi lần mở hộp trả — gửi lặp cùng mã chỉ tạo MỘT chứng từ trả. */
 	returnOrder: (invoice_name: string, items: Array<{ row: string; qty: number }>, reason: string, request_id: string) =>
 		call<ReturnResult>("return_order", { invoice_name, items, reason, request_id }, { base: RETURN_API_BASE }),
+	/** Gọi sau khi in phiếu trả (afterprint) -> "Đã in". */
+	markReturnPrinted: (return_name: string) =>
+		call<{ return_name: string; receipt_printed: number }>("mark_return_printed", { return_name }, { base: RETURN_API_BASE }),
 	getKitchenOrders: () => call<KitchenOrder[]>("get_kitchen_orders"),
 	/** Hàng chờ phục vụ của thu ngân (đơn "Đã làm" tại quầy, đúng POS Profile). KITCHEN bị chặn ở server. */
 	getServeQueue: () => call<ServeQueueItem[]>("get_serve_queue"),

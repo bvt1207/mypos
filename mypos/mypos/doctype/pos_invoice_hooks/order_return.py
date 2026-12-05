@@ -91,7 +91,8 @@ def returns_of(invoice_name):
 	return frappe.get_all(
 		"POS Invoice",
 		filters={"is_return": 1, "docstatus": 1, "return_against": invoice_name},
-		fields=["name", "grand_total", "rounded_total", "custom_return_reason", "custom_return_by", "custom_return_at", "creation"],
+		fields=["name", "grand_total", "rounded_total", "custom_return_reason", "custom_return_by", "custom_return_at", "creation",
+			"custom_receipt_printed"],
 		order_by="creation asc",
 	)
 

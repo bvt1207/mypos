@@ -1463,6 +1463,11 @@ ORDER_LIST_FIELDS = (
 	# Trả hàng (2026-12-05, docs/rules/returns.md): "" / Đã trả một phần / Đã trả toàn bộ + tổng tiền đã hoàn.
 	"custom_return_state",
 	"custom_returned_amount",
+	# Chứng từ trả (tab "Đã trả"): đơn gốc, người / giờ trả, đã in phiếu chưa.
+	"return_against",
+	"custom_return_by",
+	"custom_return_at",
+	"custom_receipt_printed",
 )
 
 
@@ -1513,14 +1518,14 @@ def _order_conditions(invoice, profile_name, scope, status, shift, from_date=Non
 	"""Điều kiện frappe.qb cho danh sách đơn Orders. None = chắc chắn rỗng (ca hiện tại khi chưa mở ca)."""
 	from frappe.query_builder import functions as fn
 
-	cond = (invoice.pos_profile == profile_name) & (invoice.is_return == 0)
+	# Tab "Đã trả" (0.5.0): CHỈ chứng từ trả (is_return = 1, đã submit); mọi tab khác CHỈ đơn bán (is_return = 0).
+	returned = status == "returned"
+	cond = (invoice.pos_profile == profile_name) & (invoice.is_return == (1 if returned else 0))
 	if scope == "history":
 		start, end = _history_range(from_date, to_date)
-		cond &= (
-			(invoice.docstatus == 1)
-			& invoice.status.isin(HISTORY_STATUSES)
-			& invoice.posting_date.between(start, end)
-		)
+		cond &= (invoice.docstatus == 1) & invoice.posting_date.between(start, end)
+		if not returned:
+			cond &= invoice.status.isin(HISTORY_STATUSES)
 	else:
 		if not shift:
 			return None
@@ -1528,7 +1533,9 @@ def _order_conditions(invoice, profile_name, scope, status, shift, from_date=Non
 		draft = invoice.docstatus == 0
 		# Đã thanh toán = Paid, hoặc Credit Note Issued (đã trả một phần / toàn bộ, chưa gộp).
 		paid = (invoice.docstatus == 1) & invoice.status.isin(SOLD_STATUSES)
-		if status == "draft":
+		if returned:
+			cond &= invoice.docstatus == 1
+		elif status == "draft":
 			cond &= draft
 		elif status == "paid":
 			cond &= paid
@@ -1540,6 +1547,15 @@ def _order_conditions(invoice, profile_name, scope, status, shift, from_date=Non
 		pattern = _like(query)
 		cond &= invoice.name.like(pattern) | invoice.customer_name.like(pattern)
 	return cond
+
+
+def _set_return_by_names(rows):
+	"""Tên người trả (User.full_name) cho dòng chứng từ trả — MỘT truy vấn."""
+	users = {r.get("custom_return_by") for r in rows if r.get("custom_return_by")}
+	names = dict(frappe.get_all("User", filters={"name": ["in", list(users)]}, fields=["name", "full_name"], as_list=True)) if users else {}
+	for r in rows:
+		if r.get("custom_return_by"):
+			r["return_by_name"] = names.get(r["custom_return_by"]) or r["custom_return_by"]
 
 
 def _count(invoice, cond):
@@ -1554,11 +1570,12 @@ def _count(invoice, cond):
 def get_orders(status="all", limit=50, scope="shift", from_date=None, to_date=None, search=None, start=0):
 	"""Danh sách đơn cho màn hình Orders (của POS Profile hiện tại).
 
-	status: "all" | "draft" | "paid" (scope "shift").
+	status: "all" | "draft" | "paid" | "returned" (chứng từ trả — tab "Đã trả", 0.5.0; cả 2 scope).
 	scope:
 	- "shift" (mặc định): đơn Draft + Paid của ca đang mở; chưa mở ca -> [].
 	- "history" (chỉ MANAGER): đơn Paid + Consolidated có posting_date trong [from_date, to_date]
-	  (mặc định hôm qua, tối đa HISTORY_MAX_DAYS ngày); bỏ qua `status`.
+	  (mặc định hôm qua, tối đa HISTORY_MAX_DAYS ngày); `status` chỉ xét "returned" (chứng từ trả), còn lại = đơn bán.
+	Dòng chứng từ trả có thêm return_against, custom_return_by (+ return_by_name), custom_return_at, custom_receipt_printed.
 	search: khớp mã đơn / tên khách. limit <= ORDERS_MAX_LIMIT, start = vị trí bắt đầu ("Xem thêm").
 	Mỗi dòng giữ nguyên khóa cũ (+ amount, buzzer_number).
 	"""
@@ -1588,6 +1605,7 @@ def get_orders(status="all", limit=50, scope="shift", from_date=None, to_date=No
 
 	for order in orders:
 		order["amount"] = flt(order.get("rounded_total") or order.get("grand_total"))
+	_set_return_by_names(orders)
 	_set_buzzer_numbers(orders)
 	# is_walk_in: khách vãng lai theo POS Profile của chính đơn (frontend không so tên Customer).
 	mark_walk_in(orders)
@@ -1599,12 +1617,14 @@ def get_orders(status="all", limit=50, scope="shift", from_date=None, to_date=No
 def get_orders_shift(limit=200):
 	"""Orders, Ca hiện tại: 2 danh sách + bộ đếm trong MỘT request (2026-11-25, thay 3 request song song).
 
-	Trả {drafts, paid, summary} — đúng kết quả get_orders(status="draft"/"paid") + get_orders_summary(scope="shift").
+	Trả {drafts, paid, returns, summary} — đúng kết quả get_orders(status="draft"/"paid"/"returned") + get_orders_summary(scope="shift").
+	`returns` (0.5.0): chứng từ trả của ca (tab "Đã trả"), đi cùng request poll -> số đếm tab cập nhật như các tab khác.
 	"""
 	_require_sale_role()
 	return {
 		"drafts": get_orders(status="draft", limit=limit),
 		"paid": get_orders(status="paid", limit=limit),
+		"returns": get_orders(status="returned", limit=limit),
 		"summary": get_orders_summary(scope="shift"),
 	}
 
@@ -1650,7 +1670,7 @@ def get_stock_availability():
 def get_orders_summary(scope="shift", from_date=None, to_date=None, search=None):
 	"""Bộ đếm + thông tin ca cho màn Orders (COUNT cùng bộ lọc với get_orders).
 
-	Trả {scope, shift: {name, period_start_date} | None, counts: {draft, paid}, old_drafts,
+	Trả {scope, shift: {name, period_start_date} | None, counts: {draft, paid, returned}, old_drafts,
 	from_date, to_date}. old_drafts = đơn Draft của POS Profile thuộc ca trước (trước giờ mở ca
 	hiện tại, hoặc mọi Draft khi chưa mở ca) — chỉ tính cho MANAGER, role khác = 0.
 	"""
@@ -1679,9 +1699,9 @@ def get_orders_summary(scope="shift", from_date=None, to_date=None, search=None)
 	if scope == "history":
 		start, end = _history_range(from_date, to_date)
 		result.update(from_date=str(start), to_date=str(end))
-		result["counts"] = {"draft": 0, "paid": count("paid")}
+		result["counts"] = {"draft": 0, "paid": count("paid"), "returned": count("returned")}
 	else:
-		result["counts"] = {"draft": count("draft"), "paid": count("paid")}
+		result["counts"] = {"draft": count("draft"), "paid": count("paid"), "returned": count("returned")}
 
 	old_drafts = 0
 	if roles["manager"]:
@@ -1748,6 +1768,7 @@ def get_order_detail(invoice_name):
 			"reason": r.custom_return_reason or "",
 			"by": r.custom_return_by or "",
 			"at": str(r.custom_return_at or r.creation),
+			"printed": cint(r.get("custom_receipt_printed")),
 		}
 		for r in (R.returns_of(invoice.name) if not cint(invoice.get("is_return")) else [])
 	]
@@ -1765,10 +1786,14 @@ def get_order_detail(invoice_name):
 		"is_walk_in": is_walk_in(invoice.pos_profile, invoice.customer),
 		"is_return": cint(invoice.get("is_return")),
 		"return_against": invoice.get("return_against") or "",
-		# Chỉ có ở chứng từ trả (in phiếu trả hàng).
+		# Chỉ có ở chứng từ trả (in phiếu trả hàng, chi tiết tab "Đã trả").
 		"return_reason": invoice.get("custom_return_reason") or "",
 		"return_by": invoice.get("custom_return_by") or "",
+		"return_by_name": (frappe.db.get_value("User", invoice.get("custom_return_by"), "full_name")
+			if invoice.get("custom_return_by") else "") or invoice.get("custom_return_by") or "",
 		"return_at": str(invoice.get("custom_return_at") or ""),
+		"receipt_printed": cint(invoice.get("custom_receipt_printed")),
+		"receipt_printed_at": str(invoice.get("custom_receipt_printed_at") or ""),
 		"return_state": invoice.get("custom_return_state") or "",
 		"returned_amount": flt(invoice.get("custom_returned_amount")),
 		"returns": returns,

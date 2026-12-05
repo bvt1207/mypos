@@ -92,7 +92,9 @@ Cần: một ca đang mở của POS Profile chi nhánh; `MYPOS Order QR` của 
 
 | # | Tài khoản | Thao tác | Mong đợi | PASS / FAIL |
 |---|---|---|---|---|
-| R1 | Cashier chi nhánh (trong ca của mình) | Đơn đã thu 90.000 (3 món không pha chế) → "Trả đơn" → chọn 1 món, lý do → xác nhận | "Hoàn tiền mặt 30.000"; phiếu trả hàng in được; đơn gốc "Đã trả một phần", tag đỏ; đơn vẫn ở tab "Đã thanh toán" (không có tab "Đã trả") | |
+| R1 | Cashier chi nhánh (trong ca của mình) | Đơn đã thu 90.000 (3 món không pha chế) → "Trả đơn" → chọn 1 món, lý do → xác nhận | "Hoàn tiền mặt 30.000"; tự sang tab "Đã trả", chọn chứng từ vừa tạo, phiếu trả bắt buộc in → In → "Đã in phiếu trả thành công", thẻ "Đã in"; đơn gốc ở "Đã thanh toán" có huy hiệu "Đã trả một phần" | |
+| R1b | Cashier | Ở đơn gốc bấm "Chi tiết" của dòng chứng từ trả; F5 trang | Sang tab "Đã trả", chọn đúng chứng từ; sau F5 vẫn mở đúng (`?ret=`); bấm mã đơn gốc → về tab "Đã thanh toán" đúng đơn | |
+| R1c | Cashier | Trả đơn rồi bấm In → "Bỏ qua in" (hoặc tải lại trang trước khi in) → đóng ca | Chứng từ "Chưa in"; In lại từ tab "Đã trả" được; đóng ca KHÔNG bị chặn (như hóa đơn thường) | |
 | R2 | Manager | Trả nốt 2 món | Tổng hoàn 90.000, "Đã trả toàn bộ", nút "Trả đơn" biến mất kèm lý do | |
 | R3 | Manager | Đơn có món pha chế "Chưa làm" → trả một món | Màn Pha chế / TV chỉ còn món chưa trả; trả hết → đơn rời màn Pha chế | |
 | R4 | Kitchen + Manager | Pha chế bấm "Đã làm" → Manager mở "Trả đơn" | Dòng pha chế mờ "Đã pha chế, không thể trả"; dòng không pha chế vẫn trả được | |

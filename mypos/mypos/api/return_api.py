@@ -108,6 +108,29 @@ def return_order(invoice_name, items, reason, request_id):
 	return retry_on_lock_conflict(lambda: _return_once(invoice_name, items, reason, request_id, actor, roles))
 
 
+@frappe.whitelist(methods=["POST"])
+def mark_return_printed(return_name):
+	"""Ghi "Đã in" cho phiếu trả hàng (gọi sau sự kiện afterprint của trình duyệt — như hóa đơn thường ở màn Đã thanh toán).
+
+	Chỉ chứng từ trả (is_return = 1, đã submit) thuộc POS Profile của người gọi; role được trả đơn. In lại: giữ lần in đầu,
+	cập nhật lần in cuối (custom_receipt_printed_at / _by). Không mở / sửa được gì khác.
+	"""
+	roles = _require_return_role()
+	if not return_name or not frappe.db.exists("POS Invoice", return_name):
+		frappe.throw(_("Không tìm thấy chứng từ trả."), frappe.DoesNotExistError)
+	ret = frappe.get_doc("POS Invoice", return_name)
+	if not cint(ret.get("is_return")) or ret.docstatus != 1:
+		frappe.throw(_("{0} không phải chứng từ trả hàng.").format(return_name))
+	if ret.pos_profile != resolve_pos_profile_name(require_membership=not roles["manager"]):
+		frappe.throw(_("Không tìm thấy chứng từ trả."), frappe.DoesNotExistError)
+	ret.db_set({"custom_receipt_printed": 1, "custom_receipt_printed_at": now_datetime(),
+		"custom_receipt_printed_by": frappe.session.user}, update_modified=False)
+	from ..doctype.pos_invoice_hooks.change_feed import bump
+
+	bump(ret.pos_profile)
+	return {"return_name": ret.name, "receipt_printed": 1}
+
+
 def _existing(request_id, invoice_name):
 	name = frappe.db.get_value("POS Invoice", {"custom_return_request_id": request_id, "is_return": 1, "docstatus": 1},
 		["name", "return_against", "grand_total"], as_dict=True)

@@ -169,6 +169,12 @@ export interface OrderSummary {
 	custom_return_state?: string;
 	/** Tổng tiền đã hoàn (dương). */
 	custom_returned_amount?: number;
+	/** Chỉ ở chứng từ trả (tab "Đã trả"): đơn gốc, người / giờ trả, đã in phiếu chưa. */
+	return_against?: string;
+	custom_return_by?: string;
+	return_by_name?: string;
+	custom_return_at?: string;
+	custom_receipt_printed?: number;
 }
 
 export interface OrderItem {
@@ -186,6 +192,8 @@ export interface OrderReturn {
 	reason: string;
 	by: string;
 	at: string;
+	/** 1 = phiếu trả đã in. */
+	printed?: number;
 }
 
 /** Dòng trong hộp "Trả đơn" (return_api.get_return_options). */
@@ -234,7 +242,7 @@ export type OrdersScope = "shift" | "history";
 
 /** Tham số get_orders / get_orders_summary (pos_api). */
 export interface OrdersQuery {
-	status?: "all" | "draft" | "paid";
+	status?: "all" | "draft" | "paid" | "returned";
 	scope?: OrdersScope;
 	from_date?: string;
 	to_date?: string;
@@ -247,7 +255,8 @@ export interface OrdersQuery {
 export interface OrdersSummary {
 	scope: OrdersScope;
 	shift: { name: string; period_start_date: string } | null;
-	counts: { draft: number; paid: number };
+	/** returned = số chứng từ trả (tab "Đã trả", 0.5.0). */
+	counts: { draft: number; paid: number; returned?: number };
 	old_drafts: number;
 	from_date: string | null;
 	to_date: string | null;
@@ -298,7 +307,11 @@ export interface OrderDetail {
 	/** Chỉ ở chứng từ trả: lý do / người / giờ trả. */
 	return_reason?: string;
 	return_by?: string;
+	return_by_name?: string;
 	return_at?: string;
+	/** Phiếu trả đã in (afterprint) chưa — cùng cơ chế in hóa đơn thường. */
+	receipt_printed?: number;
+	receipt_printed_at?: string;
 	return_state?: string;
 	returned_amount?: number;
 	returns?: OrderReturn[];
