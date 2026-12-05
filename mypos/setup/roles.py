@@ -110,6 +110,9 @@ PERMS = {
 		"GL Entry": ["read", "report"],
 		"Item": _MASTER_RW + ["report"],
 		# 0.4.0 nhóm a (thay quyền của 4 role ERPNext đã bỏ): tra danh mục ở form POS Profile / Item / Customer.
+		# Loyalty Program: CHỈ Select + Read (link ở workspace MYPOS Manager từ 2026-12-05) — KHÔNG Write / Create: chương trình áp toàn
+		# công ty (bậc tích điểm, hệ số quy đổi), không giới hạn theo chi nhánh được; Admin / System Manager cấu hình. Form chỉ cần thêm
+		# Customer Group / Territory / Company / Cost Center (cùng nhóm này) + Account (ở trên); Project (ô tùy chọn) không cấp.
 		**{dt: _LOOKUP for dt in (
 			"Company", "Currency", "Warehouse", "Price List", "Mode of Payment", "Cost Center", "Item Group", "UOM",
 			"Brand", "Customer Group", "Territory", "Loyalty Program", "Item Tax Template",

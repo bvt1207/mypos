@@ -41,6 +41,7 @@ Chi tiết: `deploy.md` §5. User test KHÔNG có role `Workspace Manager`.
 | P4 | Manager NH | Đổi kho / Cost Center / Mode of Payment sang Lê Lợi; gõ URL một PO / Payment Entry của Lê Lợi | Không chọn được / lỗi quyền | |
 | P5 | Manager NH | PO nháp đã submit → Cancel → Amend; thử Cancel Purchase Receipt / Invoice / Payment Entry | PO cancel + amend được; các phiếu khác không có nút Cancel / Delete | |
 | P6 | Administrator | MYPOS Admin → Purchasing, Purchase Order Analysis, Loyalty Point Entry | Mở được, thấy mọi chi nhánh | |
+| P6b | Manager NH | MYPOS Manager → Menu & Promotions → Loyalty Program → mở một chương trình | Xem được, không có nút Save / New / Delete | |
 | P7 | Cashier, Kitchen | Gõ URL `/app/purchase-order`, `/app/loyalty-point-entry`, `/app/query-report/Purchase Order Analysis` | Không có quyền; workspace không có link | |
 
 ## B. Bán hàng tại quầy

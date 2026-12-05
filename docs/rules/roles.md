@@ -75,6 +75,7 @@ Không cấp Delete. Không cấp Cancel / Amend — **ngoại lệ duy nhất: 
 | Stock Entry Type (0.5.0) | — | — | S R |
 | Supplier, Supplier Group, Buying Settings, Bank Account (0.5.0) | — | — | R |
 | Loyalty Point Entry (0.5.0, lọc chi nhánh bằng hook, §10) | — | — | R |
+| Loyalty Program (S R có từ 0.4.0; link workspace Manager 2026-12-05) | — | — | S R — KHÔNG W / C / D: áp toàn công ty, không giới hạn chi nhánh được; Admin cấu hình |
 
 System Manager (0.4.0, khóa `ADMIN` trong `PERMS`): Read + Report trên POS Invoice, Sales Invoice, Stock Ledger Entry, GL Entry, Item, POS Opening Entry —
 để Admin mở đủ 5 report của card Reports (`reports.md`). 0.5.0: thêm Read trên Purchase Order (+ Report, Purchase Order Analysis), Purchase Receipt,
@@ -180,7 +181,8 @@ khi `has_app_permission` = False). Desktop Icon đã bỏ (0.3.1). Chi tiết: `
 | MYPOS Manager | POS MANAGER, System Manager |
 | MYPOS Admin | System Manager |
 
-- Không cấp thêm quyền DocType nào (`PERMS` không đổi). Link thiếu quyền Read tự ẩn: MANAGER không có Loyalty Program (quyết định chủ dự án);
+- Không cấp thêm quyền DocType nào (`PERMS` không đổi). Link thiếu quyền Read tự ẩn. Loyalty Program: MANAGER chỉ Select + Read, có link ở
+  workspace Manager từ 2026-12-05 (trước đó chỉ Admin);
   Pricing Rule / Promotional Scheme chỉ hiện khi user MANAGER được gán thêm `Sales Manager` (§1).
 - User có role `Workspace Manager` thấy mọi workspace (Frappe), kể cả workspace không thuộc vai trò.
 - Không đặt `Role.home_page` (quyết định chủ dự án 2026-11-25: dễ xung đột khi user nhiều role).
@@ -327,3 +329,6 @@ API hiện dùng `frappe.get_all` / `ignore_permissions=True` nên role chưa ch
   - Purchase Invoice "Is Paid" chọn `cash_bank_account` của chi nhánh khác: không chặn bằng Account; chỉ chặn qua Mode of Payment khi có chọn mode.
     [Unverified] chưa chạy thật ca này.
   - Manager thiếu User Permission → thấy mọi chi nhánh (như 0.4.0).
+- **Loyalty Program** (2026-12-05, link ở workspace Manager): Manager CHỈ XEM (S R có sẵn từ 0.4.0, không thêm quyền), không có User Permission.
+  Form cần: Customer Group, Territory, Company, Cost Center (S R) + Account (đã có) — đủ; Project (ô tùy chọn) không cấp. Đã chạy thật
+  (`purchase_access_check` P10): Manager mở danh sách + form (cả chương trình có gắn Project) không lỗi quyền, sửa / tạo mới bị chặn.

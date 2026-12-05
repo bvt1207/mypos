@@ -30,6 +30,8 @@ Luồng **trả đơn** ở màn Đơn hàng (/pos). Có **thay đổi hành vi*
   (`purchase_hooks/branch_header.py`) và lọc Loyalty Point Entry theo POS Profile (`purchase_hooks/loyalty_perm.py`) (`docs/rules/roles.md` §10).
 - Workspace MYPOS Manager / Admin: card **Purchasing** (Purchase Order, Purchase Receipt, Purchase Invoice, Payment Entry, Supplier), link
   **Loyalty Point Entry** (Menu & Promotions), report **Purchase Order Analysis** (card Reports, Custom Role POS MANAGER + System Manager).
+- Workspace MYPOS Manager: link **Loyalty Program** (Menu & Promotions, trước Loyalty Point Entry) — Manager chỉ xem (Select + Read có sẵn, không
+  Write / Create: chương trình áp toàn công ty).
 - POS Shift Report: **dòng Total** cuối bảng ở mọi Group By (cộng cột số, Average tính lại = tổng bán / tổng số hóa đơn; khớp ô tóm tắt).
 - POS Shift Report — **giờ làm**: cột Duration + **Hours** (giờ thập phân) + **Check** (Open / Long > 12 giờ / Zero < 1 phút / Overlap, chữ đỏ); ô tóm tắt
   **Total Hours** + **Open Shifts**; ca đang mở không cộng vào giờ chốt; nhóm + Total cộng hợp khoảng theo thu ngân (không cộng trùng); Group By

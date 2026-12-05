@@ -21,6 +21,8 @@ def check_purchase_access():
 	   System Manager thấy hết.
 	P8 workspace: MYPOS Manager / Admin có card Purchasing (5 link), Loyalty Point Entry, Purchase Order Analysis; Cashier / Kitchen không có.
 	P9 System Manager đọc được PO / PR / PI / Payment Entry / Supplier / Loyalty Point Entry.
+	P10 Loyalty Program: POS MANAGER chỉ Select + Read (không write / create / delete), Cashier / Kitchen không; workspace Manager có link ngay trước
+	    Loyalty Point Entry; Manager mở danh sách + form (có / không Project) không lỗi quyền; sửa / tạo mới -> lỗi quyền.
 	"""
 	import time
 	import traceback
@@ -480,6 +482,72 @@ def check_purchase_access():
 		if da:
 			ok(as_user(sysmgr, lambda: bool(frappe.has_permission("Purchase Order", "read", doc=da["po"].name))),
 				"P9 System Manager mở được PO của chi nhánh A")
+
+		# ---------------- P10 Loyalty Program: Manager CHỈ XEM (S R, không W / C / D), có link ở workspace Manager (2026-12-05)
+		got = perm_flags("Loyalty Program", "POS MANAGER")
+		ok(got == {"select", "read"}, "P10 POS MANAGER / Loyalty Program: đúng ['read', 'select'] (không write / create / delete)",
+			f"thực tế {sorted(got)}")
+		for role in ("POS CASHIER", "POS KITCHEN"):
+			ok(not perm_flags("Loyalty Program", role), f"P10 {role}: không có quyền trên Loyalty Program")
+		_all, mcards = ws_links("MYPOS Manager")
+		menu = mcards.get("Menu & Promotions") or []
+		ok("Loyalty Program" in menu and "Loyalty Point Entry" in menu
+			and menu.index("Loyalty Program") + 1 == menu.index("Loyalty Point Entry"),
+			"P10 MYPOS Manager: Loyalty Program ngay trước Loyalty Point Entry (Menu & Promotions)", str(menu))
+		_all, acards = ws_links("MYPOS Admin")
+		ok({"Loyalty Program", "Loyalty Point Entry"} <= set(acards.get("Menu & Promotions") or []),
+			"P10 MYPOS Admin: có Loyalty Program + Loyalty Point Entry", str(acards.get("Menu & Promotions")))
+		project = frappe.get_doc({"doctype": "Project", "project_name": f"{t} PRJ", "company": company}).insert(ignore_permissions=True).name
+		plain["Project"].append(project)
+		expense = frappe.db.get_value("Account", {"company": company, "root_type": "Expense", "is_group": 0}, "name")
+		cgroup = frappe.db.get_value("Customer Group", {"is_group": 0}, "name")
+		terr = frappe.db.get_value("Territory", {"is_group": 0}, "name")
+		lps = {}
+		for key, prj in (("plain", None), ("project", project)):
+			lp = frappe.get_doc({"doctype": "Loyalty Program", "loyalty_program_name": f"{t} LP {key}", "loyalty_program_type": "Single Tier Program",
+				"from_date": nowdate(), "customer_group": cgroup, "customer_territory": terr, "company": company, "conversion_factor": 1,
+				"expiry_duration": 30, "expense_account": expense, "cost_center": A["cc"], "project": prj,
+				"collection_rules": [{"tier_name": "ZZ", "min_spent": 0, "collection_factor": 1000}]}).insert(ignore_permissions=True)
+			plain["Loyalty Program"].append(lp.name)
+			lps[key] = lp.name
+		frappe.db.commit()
+
+		def open_form(name):
+			from frappe.desk.form.load import getdoc
+
+			frappe.local.message_log = []
+			try:
+				getdoc("Loyalty Program", name)
+				msgs = [str(m) for m in (frappe.local.message_log or []) if "does not have" in str(m) or "Not permitted" in str(m)]
+				return not msgs, " ".join(msgs)[:200]
+			except Exception as e:  # noqa: BLE001
+				msgs = [str(m)[:160] for m in (frappe.local.message_log or [])]
+				frappe.local.message_log = []
+				return False, f"{type(e).__name__}: {e} {msgs}"[:240]
+
+		seen = set(as_user(mgr["A"], lambda: frappe.get_list("Loyalty Program", pluck="name", limit_page_length=0)))
+		ok(set(lps.values()) <= seen, "P10 Manager A: danh sách Loyalty Program mở được, thấy chương trình", str(sorted(seen & set(lps.values()))))
+		for key, name in lps.items():
+			good, why = as_user(mgr["A"], lambda name=name: open_form(name))
+			ok(good, f"P10 Manager A mở form Loyalty Program ({'có Project' if key == 'project' else 'không Project'}) không lỗi quyền", why)
+
+		def edit_lp():
+			d = frappe.get_doc("Loyalty Program", lps["plain"])
+			d.conversion_factor = 2
+			d.save()
+
+		def new_lp():
+			frappe.get_doc({"doctype": "Loyalty Program", "loyalty_program_name": f"{t} LP new", "loyalty_program_type": "Single Tier Program",
+				"from_date": nowdate(), "company": company, "conversion_factor": 1,
+				"collection_rules": [{"tier_name": "ZZ", "min_spent": 0, "collection_factor": 1000}]}).insert()
+
+		for fn, label in ((edit_lp, "sửa"), (new_lp, "tạo mới")):
+			res, why = blocked(mgr["A"], fn)
+			ok(res and why.startswith("PermissionError"), f"P10 Manager A {label} Loyalty Program -> lỗi quyền", why)
+		ok(as_user(mgr["A"], lambda: not frappe.has_permission("Loyalty Program", "delete", doc=lps["plain"])),
+			"P10 Manager A không có quyền xóa Loyalty Program")
+		for u, label in ((cashier, "Cashier"), (kitchen, "Kitchen")):
+			ok(not as_user(u, lambda: bool(frappe.has_permission("Loyalty Program", "read"))), f"P10 {label} không đọc được Loyalty Program")
 	except Exception:
 		ok(False, "Lỗi ngoài dự kiến")
 		traceback.print_exc()
@@ -521,7 +589,7 @@ def check_purchase_access():
 		except Exception as e:  # noqa: BLE001
 			frappe.db.rollback()
 			print(f"WARN chưa dọn bản ghi thô: {str(e)[:120]}")
-		for dt in ("Mode of Payment", "Account", "Item", "Supplier", "Warehouse", "Cost Center"):
+		for dt in ("Loyalty Program", "Project", "Mode of Payment", "Account", "Item", "Supplier", "Warehouse", "Cost Center"):
 			for n in plain.get(dt, []):
 				if frappe.db.exists(dt, n):
 					try:
