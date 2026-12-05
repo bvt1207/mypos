@@ -11,6 +11,8 @@ Tiền: Total Amount = tổng grand_total (sau CTKM + phụ thu, trước làm t
 Bank / QR = mọi loại khác (Bank, cả General / Phone nếu có).
 Biểu đồ: số hóa đơn theo giờ 0-23 của posting_time (giờ site Asia/Ho_Chi_Minh). Doanh thu theo giờ ở report_summary (cùng một trục với số hóa đơn
 thì cột không đọc được).
+Group By (Shift mặc định | Day | Cashier | POS Profile | Branch): cộng dồn các dòng ca; ô tóm tắt + biểu đồ không đổi theo Group By.
+Ô Cashier: `get_cashiers` (chỉ thu ngân của POS Profile được xem); POS MANAGER chỉ có Select trên User (không Read).
 Quyền: report chỉ POS MANAGER + System Manager. Không phải System Manager: chỉ POS Profile đọc được theo User Permission (frappe.get_list);
 lọc Branch / POS Profile ngoài quyền -> lỗi quyền. Khoảng ngày tối đa MAX_DAYS.
 """
@@ -25,6 +27,14 @@ from frappe.utils import add_days, cint, date_diff, flt, get_datetime, getdate, 
 
 MAX_DAYS = 92
 STATUS_ALL = "All"
+GROUP_SHIFT = "Shift"
+# Group By (2026-12-05): giá trị -> (khóa của dòng ca, nhãn cột, fieldtype, options)
+GROUPS = {
+	"Day": ("day", "Day", "Date", None),
+	"Cashier": ("cashier", "Cashier", "Link", "User"),
+	"POS Profile": ("pos_profile", "POS Profile", "Link", "POS Profile"),
+	"Branch": ("branch", "Branch", "Link", "Branch"),
+}
 
 
 def _is_admin():
@@ -63,6 +73,9 @@ def _validate(filters):
 	if date_diff(filters.to_date, filters.from_date) > MAX_DAYS:
 		frappe.throw(_("Khoảng ngày tối đa {0} ngày.").format(MAX_DAYS))
 	filters.shift_status = filters.get("shift_status") or STATUS_ALL
+	filters.group_by = filters.get("group_by") or GROUP_SHIFT
+	if filters.group_by != GROUP_SHIFT and filters.group_by not in GROUPS:
+		frappe.throw(_("Group By không hợp lệ: {0}").format(filters.group_by))
 
 
 def get_shifts(filters):
@@ -218,6 +231,70 @@ def get_columns():
 	]
 
 
+def group_rows(rows, group_by):
+	"""Cộng dồn dòng ca theo nhóm (Day = ngày mở ca). Average = Total / số hóa đơn của nhóm."""
+	key, _label, _ft, _opt = GROUPS[group_by]
+	acc = {}
+	for r in rows:
+		k = r["start"].date() if key == "day" else r.get(key)
+		g = acc.setdefault(k, {"group": k, "cashier_name": r.get("cashier_name") if key == "cashier" else None,
+			"shifts": 0, "invoices": 0, "cancelled": 0, "total": 0.0, "cash": 0.0, "bank": 0.0})
+		g["shifts"] += 1
+		for f in ("invoices", "cancelled", "total", "cash", "bank"):
+			g[f] += r[f]
+	out = sorted(acc.values(), key=lambda g: str(g["group"] or ""))
+	for g in out:
+		g["average"] = (g["total"] / g["invoices"]) if g["invoices"] else 0
+	return out
+
+
+def get_group_columns(group_by):
+	_key, label, fieldtype, options = GROUPS[group_by]
+	cols = [{"label": _(label), "fieldname": "group", "fieldtype": fieldtype, "options": options, "width": 180}]
+	if group_by == "Cashier":
+		cols.append({"label": _("Cashier Name"), "fieldname": "cashier_name", "fieldtype": "Data", "width": 150})
+	cols += [
+		{"label": _("Shifts"), "fieldname": "shifts", "fieldtype": "Int", "width": 80},
+		{"label": _("Number of Invoices"), "fieldname": "invoices", "fieldtype": "Int", "width": 110},
+		{"label": _("Cancelled Invoices"), "fieldname": "cancelled", "fieldtype": "Int", "width": 110},
+		{"label": _("Total Amount (Grand Total)"), "fieldname": "total", "fieldtype": "Currency", "width": 140},
+		{"label": _("Cash (net of change)"), "fieldname": "cash", "fieldtype": "Currency", "width": 130},
+		{"label": _("Bank / QR"), "fieldname": "bank", "fieldtype": "Currency", "width": 130},
+		{"label": _("Average Invoice Value"), "fieldname": "average", "fieldtype": "Currency", "width": 130},
+	]
+	return cols
+
+
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def get_cashiers(doctype, txt, searchfield, start, page_len, filters):
+	"""Ô Cashier của report: chỉ thu ngân thuộc POS Profile user được xem (Applicable for Users + người từng mở ca), theo
+	Branch / POS Profile đang lọc. Thay cho tìm User chung (POS MANAGER chỉ có Select trên User, không Read)."""
+	if not (_is_admin() or "POS MANAGER" in frappe.get_roles()):
+		return []
+	f = frappe._dict(filters or {})
+	try:
+		profiles = list(_profiles_for(frappe._dict(branch=f.get("branch"), pos_profile=f.get("pos_profile"))))
+	except frappe.PermissionError:
+		frappe.clear_last_message()
+		return []
+	if not profiles:
+		return []
+	users = set(frappe.get_all("POS Profile User", filters={"parent": ["in", profiles], "parenttype": "POS Profile"}, pluck="user"))
+	users |= set(frappe.get_all("POS Opening Entry", filters={"pos_profile": ["in", profiles], "docstatus": 1}, pluck="user"))
+	users.discard(None)
+	if not users:
+		return []
+	u = frappe.qb.DocType("User")
+	like = f"%{txt or ''}%"
+	return (
+		frappe.qb.from_(u).select(u.name, u.full_name)
+		.where(u.name.isin(sorted(users)) & (u.enabled == 1) & ((u.name.like(like)) | (u.full_name.like(like))))
+		.orderby(u.full_name).limit(int(page_len or 20)).offset(int(start or 0))
+		.run()
+	)
+
+
 def execute(filters=None):
 	filters = frappe._dict(filters or {})
 	_validate(filters)
@@ -241,4 +318,7 @@ def execute(filters=None):
 			"datatype": "Data"},
 		{"label": _("Peak Hour (Revenue)"), "value": f"{peak_rev:02d}:00" if peak_rev is not None else "—", "datatype": "Data"},
 	]
+	if filters.group_by != GROUP_SHIFT:
+		# Ô tóm tắt + biểu đồ theo giờ tính trên toàn bộ ca của bộ lọc (không phụ thuộc Group By).
+		return get_group_columns(filters.group_by), group_rows(rows, filters.group_by), None, chart, summary
 	return get_columns(), rows, None, chart, summary

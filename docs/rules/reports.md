@@ -68,6 +68,13 @@ Danh sách Desk dưới Manager (chạy thật): `/app/gl-entry`, `/app/sales-in
   - Biên: đơn nháp không tính; "Cancelled Invoices" = POS Invoice docstatus 2 (nháp hủy hoặc thu rồi hủy) cùng profile + owner, posting trong khoảng
     ca; đơn trả hàng không đếm vào số hóa đơn nhưng có trong tổng (số âm) như phiếu đóng ca; ca qua nửa đêm so theo mốc thời gian đầy đủ; hóa đơn
     ngoài giờ ca không thuộc ca nào. Một user mở ca ở 2 POS Profile cùng lúc: ERPNext chặn.
+- **Group By** (Shift mặc định | Day | Cashier | POS Profile | Branch): cộng dồn các dòng ca theo nhóm (Day = ngày mở ca) — số ca, số hóa đơn,
+  đơn hủy, Total, Cash, Bank / QR, Average = Total / số hóa đơn của nhóm; không có cột Opening / Closing / giờ / thời lượng. Ô tóm tắt và biểu đồ
+  theo giờ KHÔNG đổi theo Group By (luôn tính trên toàn bộ ca của bộ lọc). Quyền như chế độ Shift (gộp sau khi lọc POS Profile được phép).
+- **Ô Cashier**: gợi ý qua `get_cashiers` — chỉ user thuộc Applicable for Users hoặc từng mở ca ở POS Profile được xem (theo Branch / POS Profile đang
+  lọc). POS MANAGER chỉ có **Select** trên User (không Read): `/app/user` bị chặn, không đọc được email / SĐT / IP. Select vẫn cho ô Link User chung
+  ở các form khác tra **tên + email** của user ngoài chi nhánh (selfcheck S6 in WARN khi gặp); muốn chặn cả phần này: User Permission loại User
+  theo nhân viên chi nhánh (chưa làm).
 - Tiền: Total Amount = tổng `grand_total` (sau CTKM + phụ thu, trước làm tròn); Cash = thanh toán Mode of Payment loại Cash − `change_amount`;
   Bank / QR = mọi loại khác. Average = Total / số hóa đơn.
 - Biểu đồ: cột số hóa đơn theo giờ 0-23 của `posting_time` (giờ site Asia/Ho_Chi_Minh). Doanh thu theo giờ không vẽ chung trục (cột số hóa đơn sẽ

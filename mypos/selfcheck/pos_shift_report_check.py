@@ -13,6 +13,10 @@ def check_pos_shift_report():
 	   A2 mở ("Open"), 2 hóa đơn, 1 hủy, Cash = Bank = 1 hóa đơn; trung bình = tổng / số hóa đơn.
 	S2 lọc Shift Status Closed / Open, POS Profile, Cashier; Branch B: 1 ca, 2 hóa đơn.
 	S3 biểu đồ theo giờ (posting_time) khớp giờ các hóa đơn của A; report_summary có giờ cao điểm.
+	S5 Group By (Day / Cashier / POS Profile / Branch): tổng các nhóm = tổng theo ca; System Manager thấy nhóm A + B, Manager A không thấy B;
+	   ô tóm tắt + biểu đồ vẫn có.
+	S6 quyền User: Manager chỉ Select (không Read / ghi), không mở được danh sách User; ô Cashier (get_cashiers) chỉ thu ngân chi nhánh mình;
+	   WARN nếu ô Link User chung (search_link) cho Manager thấy user chi nhánh khác.
 	S4 quyền: Manager A chỉ thấy ca của A, lọc Branch / POS Profile của B -> lỗi quyền; Manager B ngược lại; Cashier / Kitchen không mở được;
 	   khoảng ngày > 92 ngày -> lỗi.
 	"""
@@ -238,6 +242,74 @@ def check_pos_shift_report():
 		except frappe.ValidationError:
 			frappe.clear_last_message()
 			ok(True, "S4 khoảng ngày > 92 ngày -> lỗi")
+
+		# S5 Group By: tổng các nhóm = tổng theo ca (cùng bộ lọc); System Manager thấy nhóm A + B; Manager A không thấy nhóm của B
+		FIELDS = ("invoices", "cancelled", "total", "cash", "bank")
+
+		def sums(rows, with_shifts=False):
+			out = {f: round(sum(flt(r.get(f)) for r in rows), 2) for f in FIELDS}
+			out["shifts"] = sum(int(r.get("shifts") or 0) for r in rows) if with_shifts else len(rows)
+			return out
+
+		marks = {"POS Profile": (A["pos_profile"], B["pos_profile"]), "Branch": (A["branch"], B["branch"]),
+			"Cashier": ("Administrator", cashier_b)}
+		for who, label in ((sysmgr, "System Manager"), (mgr["A"], "Manager A")):
+			base = rows_of(run(who, D))
+			for gb in ("Day", "Cashier", "POS Profile", "Branch"):
+				res = run(who, {**D, "group_by": gb})
+				grows = [r for r in res.get("result") or [] if isinstance(r, dict) and r.get("group") not in (None, "")]
+				ok(grows and sums(grows, True) == sums(base), f"S5 {label} Group By {gb}: tổng các nhóm = tổng theo ca",
+					f"nhóm {sums(grows, True)} / ca {sums(base)}")
+				ok(len(res.get("report_summary") or []) == 6 and res.get("chart"), f"S5 {label} Group By {gb}: còn ô tóm tắt + biểu đồ")
+				if gb in marks:
+					groups = {str(r["group"]) for r in grows}
+					a_mark, b_mark = marks[gb]
+					if label == "System Manager":
+						ok(a_mark in groups and b_mark in groups, f"S5 System Manager Group By {gb}: có nhóm A và B", str(sorted(groups)))
+					else:
+						ok(a_mark in groups and b_mark not in groups, f"S5 Manager A Group By {gb}: có nhóm A, không có nhóm B",
+							str(sorted(groups)))
+
+		# S6 quyền User: POS MANAGER chỉ Select (không Read / ghi); ô Cashier (get_cashiers) chỉ thu ngân của chi nhánh mình
+		from mypos.mypos.report.pos_shift_report.pos_shift_report import get_cashiers
+
+		def perm(u, ptype):
+			return as_user(u, lambda: bool(frappe.has_permission("User", ptype)))
+
+		ok(perm(mgr["A"], "select") and not perm(mgr["A"], "read"), "S6 Manager có Select, KHÔNG có Read trên User")
+		ok(not any(perm(mgr["A"], p) for p in ("write", "create", "delete")), "S6 Manager không có quyền ghi / tạo / xóa User")
+
+		def list_users():
+			try:
+				frappe.get_list("User", limit_page_length=5)
+				return True
+			except frappe.PermissionError:
+				frappe.clear_last_message()
+				return False
+
+		ok(not as_user(mgr["A"], list_users), "S6 Manager không mở được danh sách User (/app/user)")
+		cash_a = {r[0] for r in as_user(mgr["A"], lambda: get_cashiers("User", "", "name", 0, 100, {}))}
+		cash_b = {r[0] for r in as_user(mgr["B"], lambda: get_cashiers("User", "", "name", 0, 100, {}))}
+		ok(cashier_b not in cash_a and cashier_b in cash_b, "S6 ô Cashier: Manager A không thấy thu ngân B, Manager B thấy",
+			f"A {sorted(cash_a)} / B {sorted(cash_b)}")
+		cross = as_user(mgr["A"], lambda: get_cashiers("User", "", "name", 0, 100, {"branch": B["branch"]}))
+		ok(not cross, "S6 ô Cashier: Manager A lọc Branch B -> rỗng", str(cross))
+
+		def generic_search():
+			from frappe.desk.search import search_link
+
+			try:
+				return [r.get("value") if isinstance(r, dict) else r[0] for r in search_link("User", "", page_length=100) or []]
+			except frappe.PermissionError:
+				frappe.clear_last_message()
+				return []
+
+		seen = as_user(mgr["A"], generic_search)
+		if cashier_b in seen:
+			print(f"WARN S6 ô Link User chung (search_link, ở các form khác): Manager A thấy được {len(seen)} user, gồm user chi nhánh khác "
+				"(chỉ tên + email; không có SĐT / IP / roles vì không có Read) — docs/rules/reports.md §5")
+		else:
+			print(f"INFO S6 ô Link User chung: Manager A thấy {len(seen)} user, không có thu ngân chi nhánh B")
 	except Exception:
 		ok(False, "Lỗi ngoài dự kiến")
 		traceback.print_exc()

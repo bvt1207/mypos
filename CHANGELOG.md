@@ -17,10 +17,11 @@ Báo cáo cho quản lý theo chi nhánh (card Reports, POS Shift Report), siế
 - **POS Shift Report** (module MYPOS): mỗi dòng một ca — Opening / Closing Entry (mở được), POS Profile, Branch, Cashier, giờ mở / đóng
   (ca mở: "Open"), thời lượng, số hóa đơn, số đơn hủy, Total Amount (grand_total), Cash (trừ tiền thối), Bank / QR, giá trị trung bình; biểu đồ
   số hóa đơn theo giờ (posting_time), giờ cao điểm theo số hóa đơn và doanh thu. Gắn hóa đơn vào ca đúng như ERPNext đóng ca.
+  Bộ lọc **Group By** (Shift mặc định / Day / Cashier / POS Profile / Branch) cộng dồn theo nhóm; ô Cashier chỉ gợi ý thu ngân chi nhánh được xem.
 - `PERMS` mới cho POS MANAGER (thay quyền của 4 role ERPNext đã bỏ): GL Entry, Stock Ledger Entry (Read, Report); Sales Invoice / Item /
   POS Opening Entry (+Report); Pricing Rule / Promotional Scheme (S R W C); Company, Currency, Warehouse, Price List, Mode of Payment, Cost Center,
   Item Group, UOM, Brand, Customer Group, Territory, Loyalty Program, Item Tax Template (S R); POS Settings, Stock Settings, Product Bundle, Bin (R);
-  Stock Entry / Stock Reconciliation (S R W C Sub). System Manager: Read + Report trên POS Invoice, Sales Invoice, Stock Ledger Entry, GL Entry,
+  Stock Entry / Stock Reconciliation (S R W C Sub); User (chỉ Select, không Read — ô Cashier của POS Shift Report). System Manager: Read + Report trên POS Invoice, Sales Invoice, Stock Ledger Entry, GL Entry,
   Item, POS Opening Entry.
 - Selfcheck `report_access_check`, `pos_shift_report_check`, `gift_name_check` (tự dựng dữ liệu thử, tự dọn) → 34 test.
 

@@ -115,6 +115,9 @@ PERMS = {
 		"Stock Entry": _STOCK_DOC,
 		"Stock Reconciliation": _STOCK_DOC,
 		"Bin": ["read"],
+		# 0.4.0: chỉ Select (không Read) — đủ để giữ giá trị ô Link User (Cashier của POS Shift Report); danh sách gợi ý do
+		# get_cashiers của report lọc theo chi nhánh. Read sẽ mở /app/user: thấy mọi user + email / SĐT / IP (đã thử thật).
+		"User": ["select"],
 	},
 	# 0.4.0: Admin = System Manager xem đủ 5 report của card Reports. DocPerm chuẩn của ERPNext 16.61 không cho System Manager
 	# quyền Read / Report trên các ref_doctype này (đã kiểm trên site). Chỉ Read + Report, không ghi.

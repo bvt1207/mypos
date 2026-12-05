@@ -47,7 +47,7 @@ Quy ước mỗi script:
 | | `kitchen_mixed_check.check_kitchen_mixed` (đơn hỗn hợp) | Quán thử |
 | | `bundle_capacity_check.check_bundle_capacity` (số ly bundle = min nguyên liệu, theo từng size, "Hết: …") | Quán thử + tồn tạm |
 | | `report_access_check.check_report_access` (0.4.0: card Reports, Custom Role, ma trận role × report, Manager A không thấy dữ liệu B ở 5 report + danh sách GL Entry / Sales Invoice / Stock Ledger Entry / Bin, kể cả khi cố lọc sang B) | 2 quán thử + Cost Center / kho / TK / hóa đơn tạm |
-| | `pos_shift_report_check.check_pos_shift_report` (0.4.0: POS Shift Report — 2 chi nhánh thử, ca đóng thật + ca mở, hóa đơn nhiều giờ, đơn hủy; số ca / hóa đơn / tiền, biểu đồ theo giờ, lọc, quyền Manager A / B / Cashier / Kitchen) | 2 quán thử + ca + phiếu đóng ca tạm |
+| | `pos_shift_report_check.check_pos_shift_report` (0.4.0: POS Shift Report — 2 chi nhánh thử, ca đóng thật + ca mở, hóa đơn nhiều giờ, đơn hủy; số ca / hóa đơn / tiền, biểu đồ theo giờ, lọc, Group By (tổng nhóm = tổng ca), quyền Manager A / B / Cashier / Kitchen, User chỉ Select + ô Cashier theo chi nhánh) | 2 quán thử + ca + phiếu đóng ca tạm |
 | | `gift_name_check.check_gift_names` (dòng hàng tặng hiện tên món / "<món gốc> · <size>", tặng đúng biến thể đã mua; preview /pos + /order, màn khách, đơn nháp, chi tiết đơn, Pha chế) | Quán thử + biến thể tạm |
 | Công cụ | `test_shop.zz_test_shop` (dựng / dọn / liệt kê quán thử), `check_everything.check_everything` (chạy gộp) | — |
 

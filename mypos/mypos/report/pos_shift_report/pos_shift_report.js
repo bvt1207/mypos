@@ -45,6 +45,14 @@ frappe.query_reports["POS Shift Report"] = {
 			label: __("Cashier"),
 			fieldtype: "Link",
 			options: "User",
+			// Chỉ thu ngân của POS Profile được xem (server lọc theo quyền); POS MANAGER không có Read trên User.
+			get_query: () => ({
+				query: "mypos.mypos.report.pos_shift_report.pos_shift_report.get_cashiers",
+				filters: {
+					branch: frappe.query_report.get_filter_value("branch"),
+					pos_profile: frappe.query_report.get_filter_value("pos_profile"),
+				},
+			}),
 		},
 		{
 			fieldname: "shift_status",
@@ -52,6 +60,13 @@ frappe.query_reports["POS Shift Report"] = {
 			fieldtype: "Select",
 			options: ["All", "Open", "Closed"],
 			default: "All",
+		},
+		{
+			fieldname: "group_by",
+			label: __("Group By"),
+			fieldtype: "Select",
+			options: ["Shift", "Day", "Cashier", "POS Profile", "Branch"],
+			default: "Shift",
 		},
 	],
 };
