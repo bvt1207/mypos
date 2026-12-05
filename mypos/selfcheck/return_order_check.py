@@ -127,8 +127,9 @@ def check_return_order():
 		return frappe.get_doc("POS Invoice", name)
 
 	frappe.set_user("Administrator")
+	# Một thu ngân chỉ giữ MỘT ca mở (ERPNext): quán A mở ca cho Administrator, quán B mở ca cho thu ngân tạm của B (bên dưới).
 	for _k in ("A", "B"):
-		s = zz_test_shop("create")
+		s = zz_test_shop("create", open_shift=(_k == "A"))
 		if not s.get("ok"):
 			for done in shops:
 				zz_test_shop("drop", done["tag"])
@@ -148,7 +149,15 @@ def check_return_order():
 		mgr_b = mkuser("mgrb", ["POS MANAGER"], B["pos_profile"])
 		cashier = mkuser("cashier", ["POS CASHIER"], A["pos_profile"])
 		kitchen = mkuser("kitchen", ["POS KITCHEN"], A["pos_profile"])
+		cashier_b = mkuser("cashierb", ["POS CASHIER"], B["pos_profile"])
 		company = A["company"]
+		ob = frappe.get_doc({"doctype": "POS Opening Entry", "period_start_date": frappe.utils.now_datetime(), "posting_date": nowdate(),
+			"company": company, "pos_profile": B["pos_profile"], "user": cashier_b,
+			"balance_details": [{"mode_of_payment": B["mop_cash"], "opening_amount": 0}]})
+		ob.insert(ignore_permissions=True)
+		ob.submit()
+		B["opening"] = ob.name
+		frappe.db.commit()
 		currency = frappe.db.get_value("Price List", A["price_list"], "currency")
 		frappe.get_doc({"doctype": "Pricing Rule", "title": f"{t} Mua 2 tang 1", "apply_on": "Item Code", "items": [{"item_code": FREE}],
 			"price_or_product_discount": "Product", "selling": 1, "min_qty": 2, "same_item": 1, "free_qty": 1, "company": company,
@@ -394,7 +403,8 @@ def check_return_order():
 			round(res["refund"]) == round(R.invoice_amount(doc(n16))) and p2 == p0, f"{res['refund']} / điểm {p0} -> {p1} -> {p2}")
 
 		# R17 chi nhánh
-		nb = paid(B, [L(fxb["codes"]["STK"])])
+		# Đơn chi nhánh B do thu ngân của ca B bán (owner = thu ngân của ca -> trả được, đóng ca gom được).
+		nb = as_user(cashier_b, paid, B, [L(fxb["codes"]["STK"])])
 		bad, msg = fails(mgr_a, RA.get_return_options, nb, exc=frappe.DoesNotExistError)
 		bad2, _m = fails(mgr_a, RA.return_order, nb, [{"row": rows_of(nb)[fxb["codes"]["STK"]], "qty": 1}], "x",
 			frappe.generate_hash(length=24), exc=frappe.DoesNotExistError)
@@ -403,7 +413,7 @@ def check_return_order():
 		ok("R17 quản lý B trả được đơn chi nhánh B", round(res["refund"]) == 10000)
 
 		# R18 đóng ca chi nhánh B (giao dịch rollback)
-		nb2 = paid(B, [L(fxb["codes"]["STK"], 3)])
+		nb2 = as_user(cashier_b, paid, B, [L(fxb["codes"]["STK"], 3)])
 		ret(mgr_b, nb2, {fxb["codes"]["STK"]: 1})
 		for n in (nb, nb2):
 			if doc(n).custom_kitchen_status in ("Chưa làm", "Đã làm"):
