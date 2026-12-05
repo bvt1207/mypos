@@ -16,6 +16,9 @@ def check_pos_shift_report():
 	S3 biểu đồ theo giờ (posting_time) khớp giờ các hóa đơn của A; report_summary có giờ cao điểm.
 	S5 Group By (Day / Cashier / POS Profile / Branch): tổng các nhóm = tổng theo ca; System Manager thấy nhóm A + B, Manager A không thấy B;
 	   ô tóm tắt + biểu đồ vẫn có.
+	S8 giờ làm (2026-12-05): ca thô 40 ngày trước — ca thường 8h30, ca qua nửa đêm, ca 25h (Long), ca 0 phút (Zero), ca chồng giờ
+	   (Overlap, hợp khoảng không cộng trùng), ca đang mở (Open, không cộng); Total / Group By Cashier / Day / POS Profile / Branch đúng
+	   số phút; ô tóm tắt Total Hours / Open Shifts; cột không Link User; cashier_options theo chi nhánh; Manager A lọc Cashier không lỗi.
 	S7 dòng Total (0.5.0): 5 chế độ Group By x bộ lọc, cộng đúng, Average tính lại, khớp ô tóm tắt, cột không cộng được để trống.
 	S6 quyền User: PERMS chỉ Select; Manager A không đọc / sửa được bản ghi User chi nhánh khác; ô Cashier (get_cashiers) chỉ thu ngân chi nhánh
 	   mình; WARN nếu danh sách / ô Link User chung lộ tên user chi nhánh khác (Select mặc định của role Desk User trong Frappe).
@@ -35,7 +38,7 @@ def check_pos_shift_report():
 	REPORT = "POS Shift Report"
 	PREFIX = "zz.test.shift"
 	DEADLOCK = getattr(frappe, "QueryDeadlockError", None) or getattr(frappe.exceptions, "QueryDeadlockError", ())
-	results, users_made, shops, closings = [], [], [], []
+	results, users_made, shops, closings, raw_rows = [], [], [], [], []
 
 	def ok(cond, label, detail=""):
 		results.append(bool(cond))
@@ -278,7 +281,7 @@ def check_pos_shift_report():
 					and not r.get("is_total_row")]
 				ok(grows and sums(grows, True) == sums(base), f"S5 {label} Group By {gb}: tổng các nhóm = tổng theo ca",
 					f"nhóm {sums(grows, True)} / ca {sums(base)}")
-				ok(len(res.get("report_summary") or []) == 7 and res.get("chart"), f"S5 {label} Group By {gb}: còn ô tóm tắt + biểu đồ")
+				ok(len(res.get("report_summary") or []) == 10 and res.get("chart"), f"S5 {label} Group By {gb}: còn ô tóm tắt + biểu đồ")
 				if gb in marks:
 					groups = {str(r["group"]) for r in grows}
 					a_mark, b_mark = marks[gb]
@@ -311,10 +314,12 @@ def check_pos_shift_report():
 				ok(good and got == exp and avg_ok, f"S7 {label} Group By {gb}: 1 dòng Total cuối, cộng đúng, Average = tổng bán / số hóa đơn",
 					f"Total {got} avg {t.get('average')} / mong đợi {exp} avg {sales}/{exp['invoices']}")
 				ok(int(summary_of(res, "Invoices") or 0) == int(t.get("invoices") or 0)
-					and round(flt(summary_of(res, "Total Amount"))) == round(flt(t.get("total")))
-					and round(flt(summary_of(res, "Average Invoice Value"))) == round(flt(t.get("average"))),
-					f"S7 {label} Group By {gb}: Total khớp ô tóm tắt (Invoices, Total Amount, Average)")
-				blank = ("closing", "pos_profile", "branch", "cashier", "start", "end", "duration") if gb == "Shift" else ("cashier_name",)
+					and round(flt(summary_of(res, "Net Amount (after returns)"))) == round(flt(t.get("total")))
+					and round(flt(summary_of(res, "Sales (before returns)"))) == round(flt(t.get("sales")))
+					and flt(summary_of(res, "Total Hours")) == flt(t.get("hours"))
+					and round(flt(summary_of(res, "Average Sale (before returns)"))) == round(flt(t.get("average"))),
+					f"S7 {label} Group By {gb}: Total khớp ô tóm tắt (Invoices, Sales, Net Amount, Average, Total Hours)")
+				blank = ("closing", "pos_profile", "branch", "cashier", "start", "end") if gb == "Shift" else ("cashier_name",)
 				ok(all(not t.get(f) for f in blank) and (t.get("opening") == "Total" if gb == "Shift" else
 					(t.get("group") in (None, "") if gb == "Day" else t.get("group") == "Total")),
 					f"S7 {label} Group By {gb}: nhãn Total ở cột đầu, cột không cộng được để trống", str({f: t.get(f) for f in blank}))
@@ -369,12 +374,107 @@ def check_pos_shift_report():
 				"(chỉ tên + email; không có SĐT / IP / roles vì không có Read) — docs/rules/reports.md §5")
 		else:
 			print(f"INFO S6 ô Link User chung: Manager A thấy {len(seen)} user, không có thu ngân chi nhánh B")
+
+		# S8 giờ làm + Check + ô Cashier (2026-12-05). Ca thô (db_insert, KHÔNG commit -> rollback ở finally) trong khoảng ngày cũ
+		# (40 ngày trước) để không lẫn với S1-S7. Mốc làm tròn tới phút (>= 30 giây lên) rồi mới trừ.
+		from mypos.mypos.report.pos_shift_report.pos_shift_report import cashier_options
+
+		c1 = mkuser("hrs1", ["POS CASHIER"])
+		c2 = mkuser("hrs2", ["POS CASHIER"])
+		d0, d1 = add_days(nowdate(), -40), add_days(nowdate(), -39)
+
+		def raw_shift(user, start, end):
+			name = f"ZZTEST-HRS-{frappe.generate_hash(length=8)}"
+			frappe.get_doc({"doctype": "POS Opening Entry", "name": name, "docstatus": 1, "status": "Closed" if end else "Open",
+				"pos_profile": A["pos_profile"], "user": user, "company": company, "period_start_date": get_datetime(start),
+				"posting_date": get_datetime(start).date()}).db_insert()
+			raw_rows.append(("POS Opening Entry", name))
+			if end:
+				ce_n = f"ZZTEST-HRC-{frappe.generate_hash(length=8)}"
+				frappe.get_doc({"doctype": "POS Closing Entry", "name": ce_n, "docstatus": 1, "pos_opening_entry": name,
+					"pos_profile": A["pos_profile"], "user": user, "company": company, "period_start_date": get_datetime(start),
+					"period_end_date": get_datetime(end), "posting_date": get_datetime(end).date()}).db_insert()
+				raw_rows.append(("POS Closing Entry", ce_n))
+				frappe.db.set_value("POS Opening Entry", name, "pos_closing_entry", ce_n, update_modified=False)
+			return name
+
+		h1 = raw_shift(c1, f"{d0} 07:00:00", f"{d0} 15:30:20")  # 8h 30m (15:30:20 -> 15:30)
+		h2 = raw_shift(c1, f"{d0} 22:00:40", f"{d1} 06:15:10")  # qua nửa đêm: 22:01 -> 06:15 = 8h 14m; chồng với h5
+		h3 = raw_shift(c2, f"{d0} 08:00:00", f"{d1} 09:00:00")  # 25h -> Long
+		h4 = raw_shift(c2, f"{d1} 10:00:00", f"{d1} 10:00:20")  # 0 phút -> Zero
+		h5 = raw_shift(c1, f"{d1} 05:00:00", f"{d1} 07:00:00")  # 2h, chồng 05:00-06:15 với h2 -> Overlap
+		h6 = raw_shift(c2, f"{d1} 12:00:00", None)  # đang mở -> Open, không cộng giờ chốt
+		HF = {"from_date": d0, "to_date": d1, "pos_profile": A["pos_profile"]}
+		res = run(sysmgr, HF)
+		srows = {r["opening"]: r for r in rows_of(res)}
+		ok(set(srows) == {h1, h2, h3, h4, h5, h6}, "S8 6 ca thô trong kỳ lọc", str(sorted(srows)))
+		exp = {h1: (8.5, "8h 30m", ""), h2: (8.23, "8h 14m", "Overlap"), h3: (25.0, "25h 00m", "Long"), h4: (0.0, "0h 00m", "Zero"),
+			h5: (2.0, "2h 00m", "Overlap")}
+		for n, (hrs, dur, chk) in exp.items():
+			r = srows.get(n) or {}
+			ok(r.get("hours") == hrs and r.get("duration") == dur and (r.get("check") or "") == chk,
+				f"S8 ca {dur} ({chk or 'bình thường'}): Hours {hrs}, Duration {dur}, Check '{chk}'",
+				f"{r.get('hours')} / {r.get('duration')} / {r.get('check')!r}")
+		r6 = srows.get(h6) or {}
+		ok(r6.get("hours") is None and r6.get("check") == "Open" and "(open)" in (r6.get("duration") or "") and r6.get("end") == "Open",
+			"S8 ca đang mở: Hours trống, Check 'Open', Duration '(open)'", str({k: r6.get(k) for k in ("hours", "check", "duration", "end")}))
+		# c1 hợp khoảng: 510 + (22:01 -> 07:00 = 539) = 1049; c2: 1500 + 0 = 1500; Total 2549 phút = 42.48 giờ (ca mở không cộng)
+		tot = (total_of(res) or [{}])[0]
+		ok(tot.get("minutes") == 2549 and tot.get("hours") == 42.48 and tot.get("duration") == "42h 29m",
+			"S8 Total: 2549 phút = 42,48 giờ (hợp khoảng, không cộng trùng ca chồng, không cộng ca đang mở)",
+			str({k: tot.get(k) for k in ("minutes", "hours", "duration")}))
+		ok(flt(summary_of(res, "Total Hours")) == 42.48, "S8 ô tóm tắt Total Hours = Total", str(summary_of(res, "Total Hours")))
+		ok(str(summary_of(res, "Open Shifts") or "").startswith("1 /"), "S8 ô tóm tắt Open Shifts = 1 ca", str(summary_of(res, "Open Shifts")))
+		ok("Long 1" in (tot.get("check") or "") and "Zero 1" in tot.get("check") and "Open 1" in tot.get("check")
+			and "Overlap 2" in tot.get("check"), "S8 Total: Check tổng hợp Open / Long / Zero / Overlap", str(tot.get("check")))
+		res = run(sysmgr, {**HF, "group_by": "Cashier"})
+		g = {r["group"]: r for r in res.get("result") or [] if isinstance(r, dict) and not r.get("is_total_row")}
+		gt_ = (total_of(res) or [{}])[0]
+		ok(g.get(c1, {}).get("minutes") == 1049 and g.get(c1, {}).get("hours") == 17.48 and g.get(c2, {}).get("minutes") == 1500
+			and g.get(c2, {}).get("hours") == 25.0 and gt_.get("minutes") == 2549
+			and sum(x["minutes"] for x in g.values()) == gt_.get("minutes"),
+			"S8 Group By Cashier: tổng giờ từng thu ngân (c1 17,48 = hợp khoảng; c2 25,00) + Total = tổng các nhóm",
+			str({u: (x.get("minutes"), x.get("hours")) for u, x in g.items()}) + f" / Total {gt_.get('minutes')}")
+		ok(g.get(c1, {}).get("cashier_name", "").startswith("ZZTEST hrs1"), "S8 Group By Cashier: có tên đầy đủ của thu ngân",
+			str(g.get(c1, {}).get("cashier_name")))
+		for gb in ("Day", "POS Profile", "Branch"):
+			res = run(sysmgr, {**HF, "group_by": gb})
+			gt_ = (total_of(res) or [{}])[0]
+			ok(gt_.get("minutes") == 2549, f"S8 Group By {gb}: Total giờ = 2549 phút", str(gt_.get("minutes")))
+		# cột / ô Cashier không còn Link User (Manager chỉ có Select trên User)
+		for gb in ("Shift", "Cashier"):
+			cols = run(mgr["A"], {**HF, "group_by": gb}).get("columns") or []
+			bad = [c.get("fieldname") for c in cols if isinstance(c, dict) and c.get("fieldtype") == "Link" and c.get("options") == "User"]
+			ok(not bad, f"S8 Manager A Group By {gb}: không cột nào Link User", str(bad))
+		opts_a = as_user(mgr["A"], lambda: cashier_options())
+		opts_b = as_user(mgr["B"], lambda: cashier_options())
+		opts_s = as_user(sysmgr, lambda: cashier_options())
+		va = {o["value"] for o in opts_a}
+		ok({c1, c2} <= va and cashier_b not in va and all(o["label"].endswith(f"({o['value']})") for o in opts_a),
+			"S8 cashier_options Manager A: có thu ngân A, không có thu ngân B, nhãn 'Tên (email)'", str(sorted(va)))
+		ok(c1 not in {o["value"] for o in opts_b} and cashier_b in {o["value"] for o in opts_b},
+			"S8 cashier_options Manager B: không có thu ngân A")
+		ok({c1, cashier_b} <= {o["value"] for o in opts_s}, "S8 cashier_options System Manager: có thu ngân A và B")
+		ok(not as_user(mgr["A"], lambda: cashier_options(branch=B["branch"])), "S8 cashier_options Manager A lọc Branch B -> rỗng")
+		res = run(mgr["A"], {**HF, "cashier": c1})
+		ok({r["opening"] for r in rows_of(res)} == {h1, h2, h5}, "S8 Manager A lọc Cashier = thu ngân A (không lỗi quyền): đúng 3 ca",
+			str(sorted(r["opening"] for r in rows_of(res))))
+		res = run(mgr["A"], {**HF, "cashier": cashier_b})
+		ok(not rows_of(res), "S8 Manager A lọc Cashier = thu ngân B -> 0 ca (không lộ)")
+		ok(not as_user(mgr["A"], lambda: bool(frappe.has_permission("User", "read", doc=c1))),
+			"S8 Manager A vẫn không Read được bản ghi User (/app/user/<email> bị chặn)")
 	except Exception:
 		ok(False, "Lỗi ngoài dự kiến")
 		traceback.print_exc()
 	finally:
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
+		for dt, n in raw_rows:  # ca thô S8 (đã rollback; xóa phòng khi có commit ngầm)
+			try:
+				frappe.db.delete(dt, {"name": n})
+				frappe.db.commit()
+			except Exception:  # noqa: BLE001
+				frappe.db.rollback()
 		for e in users_made:
 			frappe.clear_cache(user=e)
 		# đóng ca: hủy phiếu (ERPNext bỏ gộp: hủy Merge Log + Sales Invoice), xóa Merge Log, Sales Invoice + sổ, phiếu đóng ca
