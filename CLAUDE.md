@@ -44,6 +44,8 @@ Nguyên tắc không được vi phạm:
   `docs/rules/options.md` §7); thêm `gift_name_check` → 32 test. Van báo Pass. Nâng cấp: `npm run build` + `bench build --app mypos` + restart.
 - 2026-12-04 (0.4.0, Van báo Pass trên bench DEV, gồm 34 selfcheck): POS Shift Report + card Reports (6 report) cho Manager / Admin, Custom Role + PERMS, report bọc Branch Stock Projected Qty (hiển thị "Stock Projected Qty"), Manager chỉ
   POS MANAGER + User Permission theo chi nhánh (`docs/rules/reports.md`, `roles.md` §1); `report_access_check`, `pos_shift_report_check` → 34 test.
+- 2026-12-05 (vẫn 0.4.0, sau tag): POS Shift Report Group By + ô Cashier theo chi nhánh; POS MANAGER chỉ Select trên User; setup quyền không còn tự
+  bật Read cho dòng mới (`PERMS_REVOKE` tắt Read POS MANAGER / User). Van báo Pass.
 - Tồn đọng đã biết: MYPOS Menu tra giá cố định VND (`docs/rules/menu.md` §2); role POS DISPLAY cho TV `/pos/status` (`docs/rules/order_status.md` §6);
   sửa dòng rồi Submit thẳng trên Desk (không Save) có thể bị ERPNext tính CTKM theo dòng (`docs/rules/options.md` §7).
 
