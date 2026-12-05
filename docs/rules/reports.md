@@ -72,14 +72,28 @@ Danh sách Desk dưới Manager (chạy thật): `/app/gl-entry`, `/app/sales-in
 - **Group By** (Shift mặc định | Day | Cashier | POS Profile | Branch): cộng dồn các dòng ca theo nhóm (Day = ngày mở ca) — số ca, số hóa đơn,
   đơn hủy, Total, Cash, Bank / QR, Average = Total / số hóa đơn của nhóm; không có cột Opening / Closing / giờ / thời lượng. Ô tóm tắt và biểu đồ
   theo giờ KHÔNG đổi theo Group By (luôn tính trên toàn bộ ca của bộ lọc). Quyền như chế độ Shift (gộp sau khi lọc POS Profile được phép).
-- **Ô Cashier**: gợi ý qua `get_cashiers` — chỉ user thuộc Applicable for Users hoặc từng mở ca ở POS Profile được xem (theo Branch / POS Profile đang
-  lọc). POS MANAGER chỉ có **Select** trên User, không Read (Read sẽ mở chi tiết mọi user: email / SĐT / IP — đã thử thật).
+- **Ô Cashier** (đổi 2026-12-05): **Autocomplete**, danh sách từ `cashier_options` — chỉ user thuộc Applicable for Users hoặc từng mở ca ở POS Profile
+  được xem (theo Branch / POS Profile đang lọc), hiển thị "Tên đầy đủ (email)", giá trị = email (URL cũ `?cashier=<email>` vẫn mở được). Cột Cashier
+  (và cột nhóm Group By Cashier) kiểu **Data** + cột Cashier Name. Lý do (đã chạy thật): ô / cột **Link User** làm client đọc cả bản ghi User
+  (`frappe.client.get`) → Manager báo "does not have doctype access via role permission for document User"; server `run` không lỗi. Không cấp Read
+  User. `get_cashiers` (truy vấn Link cũ) giữ cho tương thích. POS MANAGER chỉ có **Select** trên User, không Read (Read sẽ mở chi tiết mọi user: email / SĐT / IP — đã thử thật).
   Đã chạy thật (2026-12-05): Frappe 16.61 cho role **Desk User** (mọi System User) Select trên User SẴN → dù mypos không cấp, Manager vẫn thấy
   **danh sách tên + họ tên** mọi user (kể cả chi nhánh khác, System Manager; trừ Administrator / Guest) ở `/app/user` và ở ô Link User chung
   (`search_link`, `user_query`: tên + họ tên). KHÔNG mở được chi tiết user khác (email / SĐT / IP / roles). Selfcheck S6 in WARN khi gặp.
   Muốn ẩn cả tên: User Permission loại User theo nhân viên chi nhánh (chưa làm).
-- Tiền: Total Amount = tổng `grand_total` (sau CTKM + phụ thu, trước làm tròn); Cash = thanh toán Mode of Payment loại Cash − `change_amount`;
-  Bank / QR = mọi loại khác. Average = Total / số hóa đơn.
+- Tiền — **hai cơ sở, có nhãn** (quyết định Van 2026-12-05): **Sales (before returns)** = tổng `grand_total` hóa đơn bán (sau CTKM + phụ thu, trước làm
+  tròn); **Net Amount (after returns)** = Sales + Returns Amount (âm); **Average Sale (before returns)** = Sales / số hóa đơn bán. Cash = thanh toán
+  Mode of Payment loại Cash − `change_amount` (ròng, gồm tiền hoàn); Bank / QR = mọi loại khác. Dòng Total + ô tóm tắt dùng đúng các nhãn đó.
+- **Giờ làm** (2026-12-05): Duration ("7h 30m") + **Hours** (giờ thập phân, 2 số lẻ) + **Check**. Thời lượng = mở ca (`POS Opening Entry.period_start_date`)
+  → đóng ca (`POS Closing Entry.period_end_date`); giờ site Asia/Ho_Chi_Minh, ca qua nửa đêm đúng (hiệu hai mốc đầy đủ). Làm tròn: MỖI MỐC tới phút gần
+  nhất (≥ 30 giây lên) rồi mới trừ. **Ca đang mở KHÔNG cộng vào giờ chốt**: Hours trống, Duration "… (open)" (đang chạy), Check "Open"; ô tóm tắt
+  **Open Shifts** = số ca + giờ đang chạy (tham khảo). Check (chữ đỏ): **Long** ca đóng > 12 giờ (`LONG_SHIFT_MINUTES`, thường là quên đóng ca),
+  **Zero** < 1 phút, **Overlap** chồng giờ với ca khác của cùng thu ngân trong kỳ lọc. Dòng nhóm + Total + ô **Total Hours** cộng **hợp các khoảng** ca đã
+  đóng của từng thu ngân (không cộng trùng ca chồng giờ); không chồng thì = tổng các ca. Group By Cashier = tổng giờ của thu ngân trong kỳ (căn cứ
+  lương), cột Check nhóm = đếm cờ (vd. "Long 1, Open 1"). Lưu ý: Group By Day / POS Profile / Branch tính hợp khoảng TRONG từng nhóm → khi có ca
+  chồng giờ nằm ở 2 nhóm khác nhau, tổng các nhóm có thể lớn hơn Total (Total luôn đúng). ERPNext không cho một thu ngân mở 2 ca cùng lúc; ca chồng
+  chỉ có khi sửa tay / lùi ngày dữ liệu. Ca thuộc kỳ theo giờ mở ca: ca mở trước From Date không được tính dù kéo dài vào kỳ.
+  Giới hạn: giờ mở-đóng ca POS chỉ phản ánh giờ của **thu ngân mở ca**; pha chế không mở ca → không có dữ liệu giờ (§8).
 - Biểu đồ: cột số hóa đơn theo giờ 0-23 của `posting_time` (giờ site Asia/Ho_Chi_Minh). Doanh thu theo giờ không vẽ chung trục (cột số hóa đơn sẽ
   không đọc được) mà đưa vào report_summary: giờ cao điểm theo số hóa đơn và theo doanh thu.
 - Quyền: roles trong file JSON (POS MANAGER, System Manager); ref_doctype POS Opening Entry (+Report trong PERMS). Không phải System Manager: chỉ POS
@@ -95,9 +109,22 @@ thu ngân của ca sở hữu (`returns.md` §4) nên được gắn đúng ca, 
 ## 7. Dòng Total của POS Shift Report + Loyalty Point Entry (0.5.0)
 
 - **Dòng Total** (`pos_shift_report.total_row`): server tự thêm MỘT dòng cuối (cờ `is_total_row`) ở mọi Group By, cùng bộ lọc + quyền: cộng Number of
-  Invoices, Cancelled, Returns, Returns Amount, Total Amount, Cash, Bank / QR (+ Shifts khi nhóm); **Average Invoice Value tính lại** = tổng bán / tổng
-  số hóa đơn bán; cột ca / thời gian / Duration để trống. Khớp ô tóm tắt. Nhãn "Total" ở cột đầu (Group By Day: cột Date → nhãn chỉ ở formatter .js,
+  Invoices, Cancelled, Sales, Returns, Returns Amount, Net Amount, Cash, Bank / QR (+ Shifts khi nhóm), giờ làm (Duration / Hours = hợp khoảng ca đã
+  đóng, §5) + Check tổng hợp; **Average Sale tính lại** = tổng bán / tổng số hóa đơn bán; cột ca / thời gian để trống. Khớp ô tóm tắt. Nhãn "Total" ở cột đầu (Group By Day: cột Date → nhãn chỉ ở formatter .js,
   Excel export ô trống). Không dùng `add_total_row` của Frappe (cộng cả cột Average, ở cả client lẫn Excel export — đã đọc mã 16.61).
   Hạn chế: bấm sắp xếp cột trên bảng làm dòng Total đổi chỗ (dữ liệu tự thêm, không phải footer của datatable).
 - **Loyalty Point Entry** (link ở card Menu & Promotions): Manager chỉ Read, chỉ dòng của hóa đơn thuộc POS Profile mình (`roles.md` §10). Khách
   hàng dùng chung toàn công ty: điểm của khách ở chi nhánh khác KHÔNG hiện với Manager; Admin thấy hết.
+
+## 8. Giờ làm của pha chế — đánh giá phương án (2026-12-05, CHƯA làm)
+
+POS Shift Report chỉ có giờ của thu ngân mở ca. Phương án cho pha chế (POS KITCHEN):
+
+| Phương án | Ưu | Nhược / rủi ro |
+|---|---|---|
+| A. Chấm công chuẩn ERPNext / HRMS (Employee Checkin, Shift Type, Attendance) | Đúng nghiệp vụ nhân sự, có ca, đi trễ / về sớm, nối bảng lương | Cần cài HRMS (mypos hiện không yêu cầu), tạo Employee cho từng nhân viên, thêm cấu hình |
+| B. DocType riêng "MYPOS Staff Shift" (bấm Vào ca / Ra ca ở màn Pha chế, theo POS Profile) | Nhẹ, cùng mô hình với ca thu ngân, report gộp được với POS Shift Report | Tự viết quy tắc (quên ra ca, ca chồng, sửa giờ, duyệt), dễ bị bấm hộ |
+| C. Suy từ phiên đăng nhập màn Pha chế (login / logout, heartbeat) | Không thêm thao tác cho nhân viên | Không tin cậy: tab mở cả ngày, nhiều người chung một máy / tài khoản, mất mạng; không dùng được để tính lương |
+
+Không nên suy giờ làm từ thời gian bấm "Đã làm" / làm món: chỉ phản ánh lúc có đơn (giờ vắng khách bị mất, giờ cao điểm dồn), một tài khoản pha chế
+dùng chung nhiều người. Đề xuất: A nếu sẽ dùng HRMS cho lương; nếu không, B (kèm duyệt của quản lý và cờ Long / Zero như POS Shift Report).

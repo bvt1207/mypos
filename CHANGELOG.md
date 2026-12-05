@@ -30,7 +30,11 @@ Luồng **trả đơn** ở màn Đơn hàng (/pos). Có **thay đổi hành vi*
   (`purchase_hooks/branch_header.py`) và lọc Loyalty Point Entry theo POS Profile (`purchase_hooks/loyalty_perm.py`) (`docs/rules/roles.md` §10).
 - Workspace MYPOS Manager / Admin: card **Purchasing** (Purchase Order, Purchase Receipt, Purchase Invoice, Payment Entry, Supplier), link
   **Loyalty Point Entry** (Menu & Promotions), report **Purchase Order Analysis** (card Reports, Custom Role POS MANAGER + System Manager).
-- POS Shift Report: **dòng Total** cuối bảng ở mọi Group By (cộng cột số, Average Invoice Value tính lại = tổng bán / tổng số hóa đơn; khớp ô tóm tắt).
+- POS Shift Report: **dòng Total** cuối bảng ở mọi Group By (cộng cột số, Average tính lại = tổng bán / tổng số hóa đơn; khớp ô tóm tắt).
+- POS Shift Report — **giờ làm**: cột Duration + **Hours** (giờ thập phân) + **Check** (Open / Long > 12 giờ / Zero < 1 phút / Overlap, chữ đỏ); ô tóm tắt
+  **Total Hours** + **Open Shifts**; ca đang mở không cộng vào giờ chốt; nhóm + Total cộng hợp khoảng theo thu ngân (không cộng trùng); Group By
+  Cashier = tổng giờ từng thu ngân trong kỳ. Hai cơ sở tiền có nhãn: **Sales (before returns)**, **Net Amount (after returns)**, **Average Sale
+  (before returns)**.
 - Selfcheck `purchase_access_check` (P1–P9) → 37 test; `pos_shift_report_check` S7 (dòng Total); `report_access_check` thêm Purchase Order Analysis.
 
 ### Changed
@@ -41,6 +45,10 @@ Luồng **trả đơn** ở màn Đơn hàng (/pos). Có **thay đổi hành vi*
 - POS Shift Report: Total Amount và Cash là số ròng sau trả; Average Invoice Value = doanh số bán / số hóa đơn bán.
 - `set_kitchen_status`, `resolve_open_order` khóa dòng đơn (FOR UPDATE) trước khi đọc.
 - Webhook SePay bỏ qua chứng từ trả khi tìm đơn theo mã thanh toán.
+- POS Shift Report: ô Cashier thành Autocomplete ("Tên (email)", chỉ thu ngân của chi nhánh được xem); cột Cashier kiểu Data — sửa lỗi Manager
+  "does not have doctype access via role permission for document User" khi lọc Cashier (không cấp Read User). Cột "Total Amount" đổi nhãn thành
+  "Net Amount (after returns)", "Average Invoice Value" thành "Average Sale (before returns)".
+- Selfcheck `pos_shift_report_check` dọn được phiếu đóng ca thử (trước đây mỗi lần chạy sót ~5 bản ghi ZZTEST).
 - Chứng từ mua / Payment Entry / Stock Entry của user bị User Permission giới hạn: BẮT BUỘC Kho / Cost Center ở đầu phiếu (tự điền khi xác định được);
   dòng hàng mang Cost Center mặc định công ty được đổi sang Cost Center đầu phiếu.
 

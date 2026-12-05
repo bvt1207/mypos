@@ -27,7 +27,9 @@ Chi tiết: `deploy.md` §5. User test KHÔNG có role `Workspace Manager`.
 | R3 | Manager chi nhánh X | Đổi bộ lọc sang chi nhánh / kho / POS Profile khác; gõ URL report Stock Projected Qty chuẩn | Lỗi quyền hoặc không có dữ liệu của chi nhánh khác | |
 | R4 | Manager chi nhánh X | POS Shift Report 7 ngày | Ca của chi nhánh X: số hóa đơn, Cash / Bank, giờ cao điểm khớp màn Orders / phiếu đóng ca | |
 | R5 | Cashier, Kitchen | Gõ URL `/app/query-report/POS Shift Report`, `/app/query-report/General Ledger` | Không có quyền | |
-| R6 | Manager chi nhánh X | POS Shift Report, lần lượt Group By Shift / Day / Cashier / POS Profile / Branch | Dòng **Total** in đậm cuối bảng; cộng đúng; Average = Total Amount bán / số hóa đơn; khớp ô tóm tắt | |
+| R6 | Manager chi nhánh X | POS Shift Report, lần lượt Group By Shift / Day / Cashier / POS Profile / Branch | Dòng **Total** in đậm cuối bảng; cộng đúng; Average Sale = Sales (before returns) / số hóa đơn; khớp ô tóm tắt | |
+| R7 | Manager chi nhánh X | Ô Cashier: chọn thu ngân trong danh sách ("Tên (email)") | Không lỗi quyền; danh sách chỉ thu ngân chi nhánh X; gõ `/app/user/<email>` vẫn bị chặn | |
+| R8 | Manager chi nhánh X | Group By Cashier, 7 ngày; đối chiếu tay giờ mở → đóng từng ca (mở POS Opening / Closing Entry) | Hours mỗi thu ngân = tổng (đóng − mở) các ca đã đóng, làm tròn phút; ca đang mở có Check "Open", không cộng; ca > 12 giờ có "Long" chữ đỏ | |
 
 ## A3. Mua hàng của Manager (0.5.0, `docs/rules/roles.md` §10)
 
