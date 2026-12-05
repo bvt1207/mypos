@@ -457,6 +457,12 @@ export default function CartPanel({
 								<span>+{formatMoney(preview.total_surcharge ?? 0, currency)}</span>
 							</div>
 						) : null}
+						{(preview.transaction_discount ?? 0) > 0 ? (
+							<div className="pos-redeem__row pos-redeem__row--discount">
+								<span>Giảm hóa đơn{preview.transaction_discount_label ? ` (${preview.transaction_discount_label})` : ""}</span>
+								<span>−{formatMoney(preview.transaction_discount ?? 0, currency)}</span>
+							</div>
+						) : null}
 						{preview.loyalty_discount > 0 ? (
 							<div className="pos-redeem__row pos-redeem__row--discount">
 								<span>Đổi điểm ({redeemPoints} điểm)</span>

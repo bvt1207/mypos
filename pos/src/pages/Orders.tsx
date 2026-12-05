@@ -490,12 +490,20 @@ export default function Orders() {
 									<span>{formatMoney(detail.total_surcharge ?? 0, detail.currency)}</span>
 								</div>
 							) : null}
-							{(detail.discount_amount ?? 0) > 0 ? (
+							{(detail.transaction_discount ?? 0) > 0 ? (
+								<div className="pos-detail__row pos-detail__row--promo">
+									<span>
+										Giảm hóa đơn{detail.transaction_discount_label ? ` (${detail.transaction_discount_label})` : ""}
+									</span>
+									<span>−{formatMoney(detail.transaction_discount ?? 0, detail.currency)}</span>
+								</div>
+							) : null}
+							{(detail.loyalty_discount ?? 0) > 0 ? (
 								<div className="pos-detail__row pos-detail__row--promo">
 									<span>
 										Đổi điểm{detail.redeemed_points ? ` (${detail.redeemed_points} điểm)` : ""}
 									</span>
-									<span>−{formatMoney(detail.discount_amount ?? 0, detail.currency)}</span>
+									<span>−{formatMoney(detail.loyalty_discount ?? 0, detail.currency)}</span>
 								</div>
 							) : null}
 

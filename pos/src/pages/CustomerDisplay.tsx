@@ -190,6 +190,13 @@ function OrderPanel({ order, currency, paid }: { order: CustomerDisplayOrder; cu
 				{t.total_discount_rules > 0 ? (
 					<Row label="Khuyến mãi" value={`−${formatMoney(t.total_discount_rules, currency)}`} tone="saving" />
 				) : null}
+				{(t.transaction_discount ?? 0) > 0 ? (
+					<Row
+						label={t.transaction_discount_label ? `Giảm hóa đơn (${t.transaction_discount_label})` : "Giảm hóa đơn"}
+						value={`−${formatMoney(t.transaction_discount ?? 0, currency)}`}
+						tone="saving"
+					/>
+				) : null}
 				{t.loyalty_discount > 0 ? (
 					<Row
 						label={t.redeemed_points ? `Đổi ${t.redeemed_points.toLocaleString("vi-VN")} điểm` : "Đổi điểm"}

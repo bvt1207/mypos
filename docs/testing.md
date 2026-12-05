@@ -48,10 +48,11 @@ Quy ước mỗi script:
 | | `bundle_capacity_check.check_bundle_capacity` (số ly bundle = min nguyên liệu, theo từng size, "Hết: …") | Quán thử + tồn tạm |
 | | `report_access_check.check_report_access` (0.4.0: card Reports, Custom Role, ma trận role × report, Manager A không thấy dữ liệu B ở 5 report + danh sách GL Entry / Sales Invoice / Stock Ledger Entry / Bin, kể cả khi cố lọc sang B) | 2 quán thử + Cost Center / kho / TK / hóa đơn tạm |
 | | `pos_shift_report_check.check_pos_shift_report` (0.4.0: POS Shift Report — 2 chi nhánh thử, ca đóng thật + ca mở, hóa đơn nhiều giờ, đơn hủy; số ca / hóa đơn / tiền, biểu đồ theo giờ, lọc, Group By (tổng nhóm = tổng ca), quyền Manager A / B / Cashier / Kitchen, User chỉ Select + ô Cashier theo chi nhánh) | 2 quán thử + ca + phiếu đóng ca tạm |
+| | `transaction_discount_check.check_transaction_discount` (2026-12-05: luật giảm trên cả hóa đơn 149k / 150k / 200k, hàng tặng, CTKM theo món, tổng khớp preview / nháp / QR / webhook / tiền mặt, luật tắt / hết hạn, /order, đổi điểm + luật nhiều số điểm, 2 luật) | Quán thử + Loyalty Program tạm |
 | | `gift_name_check.check_gift_names` (dòng hàng tặng hiện tên món / "<món gốc> · <size>", tặng đúng biến thể đã mua; preview /pos + /order, màn khách, đơn nháp, chi tiết đơn, Pha chế) | Quán thử + biến thể tạm |
 | Công cụ | `test_shop.zz_test_shop` (dựng / dọn / liệt kê quán thử), `check_everything.check_everything` (chạy gộp) | — |
 
-Tổng: 1 điều kiện nền + 3 chỉ đọc + 4 ghi không cần quán + 26 ghi quán thử = 34 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
+Tổng: 1 điều kiện nền + 3 chỉ đọc + 4 ghi không cần quán + 27 ghi quán thử = 35 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
 `remove_api_key_patch_check`; 0.3.0: thêm 6 test tồn kho / Gửi pha chế; 0.3.1: `desktop_icon_check` → `dock_check`; 2026-12-04: thêm `gift_name_check`; 0.4.0: thêm `report_access_check`, `pos_shift_report_check`).
 
 Tồn tạm (`stock_fixture.zz_stock_fixture`): món `ZZTEST-*-<mã>` quản lý tồn + Bin ở kho của POS Profile thử, ghi thẳng `Bin.actual_qty`

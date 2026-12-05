@@ -179,3 +179,24 @@ webhook đơn QR, đổi giá sau bán, hủy Draft + xóa như job dọn đơn 
 - Đơn đã tạo: `Orders` (chi tiết) + `ReceiptModal` (hóa đơn khách): tùy chọn kèm giá, giá dòng gồm phụ thu, dòng
   "Gồm phụ thu topping" (từ `total_surcharge`, chỉ thông tin — giá dòng đã gồm). `MyOrdersPanel`: tùy chọn kèm giá.
   `Kitchen`, `CupLabels`, phiếu pha chế: chỉ tên tùy chọn, không giá.
+
+## 10. Khuyến mãi giảm trên CẢ hóa đơn (Pricing Rule `apply_on = Transaction`) + đổi điểm — 2026-12-05
+
+- **Một nơi tính**: `pos_api.apply_transaction_discount(doc)` — gọi cuối `_build_invoice` (preview /pos, /order, tạo đơn) và trong hook `validate`
+  của POS Invoice (`reapply_transaction_discount`, sau validate của ERPNext + sau `reapply_total_qty_rules`) ở MỌI lần lưu:
+  xóa giảm cấp hóa đơn cũ → gọi chính hàm ERPNext `apply_pricing_rule_on_transaction` → nếu có điểm đã đổi: `discount_amount` = phần luật + tiền điểm,
+  `additional_discount_percentage` = 0. ERPNext cũng gọi hàm này khi lưu (accounts_controller.validate) và cho cùng kết quả → không cộng chồng.
+- **Ngưỡng** (ERPNext): `doc.total` = tổng tiền món sau CTKM theo món, hàng tặng = 0, CHƯA gồm phụ thu topping (dòng Actual). Phần giảm tính trên
+  `apply_discount_on` của luật: Grand Total (gồm phụ thu) hoặc Net Total (không gồm).
+- **Tách hiển thị**: `discount_parts(doc)` → phần điểm = min(redeemed_points × conversion_factor làm tròn, discount_amount); phần luật = phần còn lại
+  (luật + điểm luôn đúng bằng discount_amount, không lệch 1 đồng). Preview / chi tiết đơn / màn khách trả `transaction_discount`,
+  `transaction_discount_label` ("5% · <tên luật>"), `loyalty_discount` (chỉ phần điểm). Giao diện: "Giảm hóa đơn (…)" tách khỏi "Đổi N điểm".
+- Hóa đơn gộp khi đóng ca: ERPNext dùng `net_rate` / `net_amount` từng món (phần giảm đã phân bổ) và đặt `ignore_pricing_rule = 1` → không áp lại luật.
+- **Mã QR SePay**: số tiền = `rounded_total or grand_total` (trước dùng `grand_total`), khớp thu tiền mặt và kiểm số tiền ở webhook.
+- **Quy tắc cấu hình**:
+  - Mỗi khoảng thời gian chỉ nên bật **MỘT** luật hóa đơn cho một Price List: [Inference, đọc mã ERPNext] ERPNext áp lần lượt mọi luật khớp, luật sau
+    ghi đè luật trước, `priority` không quyết định với loại luật này. mypos giữ đúng hành vi đó (preview = lúc lưu).
+  - Giới hạn theo chi nhánh: Pricing Rule không có POS Profile / Branch → dùng **For Price List** = Price List bán của chi nhánh (mỗi chi nhánh một
+    Price List). Seed `tools/seed` s29 tạo 3 luật mẫu theo cách này.
+  - Sửa tay `discount_amount` trên Desk sẽ bị tính lại theo luật + điểm ở lần lưu sau.
+- Kiểm: `mypos.selfcheck.transaction_discount_check.check_transaction_discount`.

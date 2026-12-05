@@ -32,6 +32,11 @@ Báo cáo cho quản lý theo chi nhánh (card Reports, POS Shift Report), siế
   dòng tài khoản dùng chung như Debtors).
 
 ### Fixed
+- **Khuyến mãi giảm trên cả hóa đơn** (Pricing Rule `apply_on = Transaction`, vd. "hóa đơn từ 150.000 giảm 5%"): trước đây xem trước / giỏ /
+  màn khách / `/order` không giảm, chỉ khi lưu đơn ERPNext mới giảm và mypos hiện phần giảm thành "Đổi điểm". Nay tính ngay từ xem trước bằng
+  chính hàm ERPNext (`apply_transaction_discount`, một nơi cho preview, tạo đơn và mọi lần lưu), hiện dòng "Giảm hóa đơn (5% · <luật>)" tách
+  khỏi đổi điểm; đổi điểm cộng thêm (không còn bị luật ghi đè làm khách mất điểm mà không được giảm). Số tiền mã QR SePay = `rounded_total or
+  grand_total` (khớp thu tiền mặt / webhook).
 - Dòng **hàng tặng** của khuyến mãi (Pricing Rule tặng hàng) hiện **tên món** thay vì mã; món có size hiện "<tên món gốc> · <size>" — giỏ `/pos`,
   `/order`, chi tiết đơn, màn Pha chế, màn khách, hóa đơn in, "Đơn của tôi".
 

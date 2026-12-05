@@ -259,13 +259,22 @@ export default function ReceiptModal({ order, kind = "customer", forced = false,
 										<span>{formatMoney(order.total_surcharge ?? 0, "")}</span>
 									</div>
 								) : null}
-								{(order.discount_amount ?? 0) > 0 ? (
+								{(order.transaction_discount ?? 0) > 0 ? (
+									<div className="pos-receipt__row">
+										<span>
+											Giảm hóa đơn
+											{order.transaction_discount_label ? ` (${order.transaction_discount_label})` : ""}
+										</span>
+										<span>−{formatMoney(order.transaction_discount ?? 0, "")}</span>
+									</div>
+								) : null}
+								{(order.loyalty_discount ?? 0) > 0 ? (
 									<div className="pos-receipt__row">
 										<span>
 											Giảm giá đổi điểm
 											{order.redeemed_points ? ` (${order.redeemed_points} điểm)` : ""}
 										</span>
-										<span>−{formatMoney(order.discount_amount ?? 0, "")}</span>
+										<span>−{formatMoney(order.loyalty_discount ?? 0, "")}</span>
 									</div>
 								) : null}
 								<div className="pos-receipt__row pos-receipt__total">

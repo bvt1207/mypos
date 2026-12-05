@@ -667,11 +667,9 @@ def _apply_redemption(invoice, customer, company, redeem_points, walk_in=None):
 			)
 		)
 
-	invoice.apply_discount_on = "Grand Total"
-	invoice.additional_discount_percentage = 0
-	invoice.discount_amount = redeem * info["conversion_factor"]
+	# 2026-12-05: điểm cộng vào discount_amount CÙNG phần luật giảm trên hóa đơn (apply_transaction_discount), không ghi đè nhau.
 	invoice.redeemed_points = redeem
-	invoice.calculate_taxes_and_totals()
+	apply_transaction_discount(invoice)
 	# Gốc đổi điểm = Grand Total sau luật + phụ thu (dòng Actual). Không cho tổng âm.
 	if flt(invoice.grand_total) < 0:
 		frappe.throw(_("Số điểm đổi vượt tổng tiền đơn ({0} {1}).").format(pre_total, invoice.currency))
@@ -1045,7 +1043,10 @@ def _pricing_preview(profile, rows, cust, effective_price_list, mode, redeem_poi
 		"items": out_items,
 		"total_before": total_before,
 		"total_discount_rules": total_before - flt(invoice.total),
-		"loyalty_discount": flt(invoice.discount_amount),
+		# discount_amount = phần luật giảm trên hóa đơn + phần điểm (discount_parts); trước 2026-12-05 coi toàn bộ là "đổi điểm".
+		"loyalty_discount": discount_parts(invoice)[1],
+		"transaction_discount": discount_parts(invoice)[0],
+		"transaction_discount_label": discount_parts(invoice)[2],
 		"total_surcharge": flt(_invoice_surcharge(invoice)),
 		"grand_total": flt(invoice.grand_total),
 		"max_redeem_points": info["max_redeem_points"] if info else 0,
@@ -1131,7 +1132,82 @@ def _build_invoice(profile, rows, order_type, customer, price_list, mode, order_
 	invoice.calculate_taxes_and_totals()
 	# Phụ thu tùy chọn món (topping): cộng SAU CTKM, một dòng Taxes and Charges kiểu Actual.
 	_apply_option_surcharge(invoice, profile)
+	# Luật giảm trên CẢ hóa đơn (Pricing Rule apply_on Transaction) — cùng hàm với lúc lưu (hook validate) -> preview = đơn.
+	apply_transaction_discount(invoice)
 	return invoice
+
+
+def _points_value(invoice):
+	"""Tiền của điểm đã đổi = redeemed_points × conversion_factor (Loyalty Program của khách), làm tròn theo precision discount_amount."""
+	points = int(flt(invoice.get("redeemed_points")))
+	if points <= 0 or not invoice.get("customer"):
+		return 0.0
+	lp = frappe.db.get_value("Customer", invoice.customer, "loyalty_program")
+	cf = flt(frappe.db.get_value("Loyalty Program", lp, "conversion_factor")) if lp else 0
+	return flt(points * cf, invoice.precision("discount_amount"))
+
+
+def apply_transaction_discount(doc):
+	"""Giảm trên cả hóa đơn = luật Pricing Rule `apply_on = Transaction` + tiền điểm đã đổi (2026-12-05, docs/rules/options.md §10).
+
+	MỘT nơi tính, dùng cho preview (/pos, /order), tạo đơn và MỌI lần lưu (hook validate chạy sau validate của ERPNext):
+	1. Xóa giảm cấp hóa đơn cũ, tính lại tổng.
+	2. Gọi chính hàm ERPNext `apply_pricing_rule_on_transaction` (ngưỡng so `doc.total` = tổng món sau CTKM theo món, hàng tặng = 0,
+	   chưa gồm phụ thu; lọc ngày hiệu lực / bật tắt / Company / Price List / khách) -> phần luật nằm ở additional_discount_percentage
+	   hoặc discount_amount theo luật. ERPNext áp lại đúng hàm này khi lưu nên không cộng chồng.
+	3. Có điểm: discount_amount = phần luật + tiền điểm, additional_discount_percentage = 0 (một khoản, tách lại bằng `discount_parts`).
+	Không chạy cho đơn trả hàng / đã hủy. ignore_pricing_rule -> chỉ phần điểm.
+	"""
+	if doc.get("is_return") or cint(doc.docstatus) == 2:
+		return
+	points = _points_value(doc)
+	doc.additional_discount_percentage = 0
+	doc.discount_amount = 0
+	doc.calculate_taxes_and_totals()
+	if not cint(doc.get("ignore_pricing_rule")):
+		from erpnext.accounts.doctype.pricing_rule.utils import apply_pricing_rule_on_transaction
+
+		apply_pricing_rule_on_transaction(doc)
+	if points:
+		rule_part = flt(doc.discount_amount)
+		doc.apply_discount_on = doc.get("apply_discount_on") or "Grand Total"
+		doc.additional_discount_percentage = 0
+		doc.discount_amount = flt(rule_part + points, doc.precision("discount_amount"))
+		doc.calculate_taxes_and_totals()
+
+
+def discount_parts(doc):
+	"""Tách discount_amount: (phần luật, phần điểm, nhãn luật). Phần điểm = min(tiền điểm, discount_amount); phần luật = phần còn lại
+	-> luật + điểm luôn đúng bằng discount_amount (không lệch 1 đồng khi làm tròn)."""
+	total = flt(doc.get("discount_amount"))
+	points = min(_points_value(doc), total) if total > 0 else 0.0
+	rule = flt(total - points, doc.precision("discount_amount")) if total > 0 else 0.0
+	label = ""
+	if rule > 0:
+		names = [d.pricing_rule for d in doc.get("pricing_rules") or [] if d.get("pricing_rule") and not d.get("item_code")
+			and not d.get("child_docname")]
+		rows = frappe.get_all("Pricing Rule", filters={"name": ["in", names]},
+			fields=["name", "title", "discount_percentage"]) if names else []
+		parts = []
+		for r in rows:
+			pct = flt(r.discount_percentage)
+			parts.append(f"{r.title or r.name}" if not pct else f"{pct:g}% · {r.title or r.name}")
+		label = ", ".join(parts)
+	return rule, points, label
+
+
+def reapply_transaction_discount(doc):
+	"""doc_events POS Invoice `validate` (sau ERPNext + sau reapply_total_qty_rules): áp lại giảm cấp hóa đơn + điểm (apply_transaction_discount)."""
+	if doc.get("is_return") or cint(doc.docstatus) == 2:
+		return
+	before = (flt(doc.discount_amount), flt(doc.additional_discount_percentage), flt(doc.grand_total))
+	apply_transaction_discount(doc)
+	if before == (flt(doc.discount_amount), flt(doc.additional_discount_percentage), flt(doc.grand_total)):
+		return
+	if hasattr(doc, "set_pos_paid_amount"):
+		doc.set_pos_paid_amount()
+	if hasattr(doc, "validate_change_amount"):
+		doc.validate_change_amount()
 
 
 def _new_invoice_header(profile, order_type, customer, price_list, mode, order_note=""):
@@ -1684,6 +1760,10 @@ def get_order_detail(invoice_name):
 		"order_note": invoice.get("order_note") or "",
 		"discount_amount": flt(invoice.discount_amount),
 		"redeemed_points": int(flt(invoice.get("redeemed_points"))),
+		# Tách discount_amount (2026-12-05): giảm theo luật hóa đơn + đổi điểm.
+		"transaction_discount": discount_parts(invoice)[0],
+		"loyalty_discount": discount_parts(invoice)[1],
+		"transaction_discount_label": discount_parts(invoice)[2],
 		# Phụ thu tùy chọn món đã lưu trên hóa đơn (dòng Taxes and Charges kiểu Actual).
 		"total_surcharge": flt(sum(flt(t.tax_amount) for t in invoice.get("taxes") or [] if _is_surcharge_row(t))),
 	}

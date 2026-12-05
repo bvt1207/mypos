@@ -104,6 +104,9 @@ export interface Preview {
 	total_before: number;
 	total_discount_rules: number;
 	loyalty_discount: number;
+	/** Giảm trên cả hóa đơn theo luật (2026-12-05). */
+	transaction_discount?: number;
+	transaction_discount_label?: string;
 	total_surcharge?: number;
 	grand_total: number;
 	loyalty: Loyalty;

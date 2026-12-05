@@ -126,7 +126,9 @@ def _lines(invoice):
 
 
 def _totals(invoice, paid=False):
-	from .pos_api import _invoice_surcharge
+	from .pos_api import _invoice_surcharge, discount_parts
+
+	parts = discount_parts(invoice)  # (luật giảm trên hóa đơn, đổi điểm, nhãn luật)
 
 	total_before = sum(
 		flt(row.price_list_rate) * flt(row.qty) for row in invoice.items if not cint(row.get("is_free_item"))
@@ -136,7 +138,9 @@ def _totals(invoice, paid=False):
 		"total_before": total_before,
 		"total_discount_rules": total_before - flt(invoice.total),
 		"total_surcharge": flt(_invoice_surcharge(invoice)),
-		"loyalty_discount": flt(invoice.discount_amount),
+		"loyalty_discount": parts[1],
+		"transaction_discount": parts[0],
+		"transaction_discount_label": parts[2],
 		"redeemed_points": int(flt(invoice.get("redeemed_points"))),
 		"grand_total": flt(invoice.grand_total),
 		"amount_due": 0 if paid else due,

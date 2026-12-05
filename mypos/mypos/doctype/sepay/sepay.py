@@ -62,7 +62,7 @@ def generate_qr_for_invoice(invoice_name):
                 "invoice_name": invoice_name,
                 "payment_code": invoice.payment_code,
                 "qr_url": _get_existing_qr_url(invoice.payment_code, invoice),
-                "amount": invoice.grand_total,
+                "amount": invoice.rounded_total or invoice.grand_total,
                 "payment_status": invoice.payment_status or PAYMENT_WAITING,
                 "idempotent": True,
             }
@@ -79,7 +79,7 @@ def generate_qr_for_invoice(invoice_name):
         payment_code = f"POS-{invoice_name}-{timestamp}-{unique_hash}"
 
         # Build VietQR URL
-        qr_url = get_sepay_qr_url(va_account, bank_code, invoice.grand_total, payment_code)
+        qr_url = get_sepay_qr_url(va_account, bank_code, invoice.rounded_total or invoice.grand_total, payment_code)
 
         # 2026-11-28: dòng thanh toán = mode chuyển khoản (Bank) của POS Profile của đơn (không giữ mode lúc tạo đơn,
         # không lấy mode ngoài profile; profile thiếu mode Bank -> lỗi rõ).
@@ -101,7 +101,7 @@ def generate_qr_for_invoice(invoice_name):
             "invoice_name": invoice_name,
             "payment_code": payment_code,
             "qr_url": qr_url,
-            "amount": invoice.grand_total,
+            "amount": invoice.rounded_total or invoice.grand_total,
             "payment_status": PAYMENT_WAITING,
             "idempotent": False,
         }
@@ -138,7 +138,7 @@ def _get_existing_qr_url(payment_code, invoice):
     va_account = va_config.get("va_account", "")
     bank_code = va_config.get("bank_code", "")
 
-    return get_sepay_qr_url(va_account, bank_code, invoice.grand_total, payment_code)
+    return get_sepay_qr_url(va_account, bank_code, invoice.rounded_total or invoice.grand_total, payment_code)
 
 
 @frappe.whitelist(allow_guest=True)

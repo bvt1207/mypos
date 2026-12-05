@@ -230,6 +230,12 @@ export interface OrderDetail {
 	order_note?: string;
 	discount_amount?: number;
 	redeemed_points?: number;
+	/** Phần đổi điểm của discount_amount (discount_amount = transaction_discount + loyalty_discount). */
+	loyalty_discount?: number;
+	/** Giảm trên cả hóa đơn theo luật (Pricing Rule apply_on Transaction) — tách khỏi đổi điểm (2026-12-05). */
+	transaction_discount?: number;
+	/** Nhãn luật, vd. "5% · Hóa đơn từ 150.000". */
+	transaction_discount_label?: string;
 	/** Phụ thu tùy chọn món đã lưu trên hóa đơn. */
 	total_surcharge?: number;
 }
@@ -365,6 +371,10 @@ export interface PricingPreview {
 	total_before: number;
 	total_discount_rules: number;
 	loyalty_discount: number;
+	/** Giảm trên cả hóa đơn theo luật (Pricing Rule apply_on Transaction) — tách khỏi đổi điểm (2026-12-05). */
+	transaction_discount?: number;
+	/** Nhãn luật, vd. "5% · Hóa đơn từ 150.000". */
+	transaction_discount_label?: string;
 	/** Tổng phụ thu tùy chọn món (dòng "Phụ thu" kiểu Actual, sau CTKM). */
 	total_surcharge?: number;
 	grand_total: number;
@@ -461,6 +471,8 @@ export interface CustomerDisplayOrder {
 		total_discount_rules: number;
 		total_surcharge: number;
 		loyalty_discount: number;
+		transaction_discount?: number;
+		transaction_discount_label?: string;
 		redeemed_points: number;
 		grand_total: number;
 		amount_due: number;

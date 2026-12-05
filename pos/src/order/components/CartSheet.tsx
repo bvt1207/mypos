@@ -229,6 +229,12 @@ export default function CartSheet({
 								</div>
 							</>
 						) : null}
+						{preview && (preview.transaction_discount ?? 0) > 0 ? (
+							<div className="qo-summary__row qo-summary__row--save">
+								<span>Giảm hóa đơn{preview.transaction_discount_label ? ` (${preview.transaction_discount_label})` : ""}</span>
+								<span>−{money(preview.transaction_discount ?? 0, currency)}</span>
+							</div>
+						) : null}
 						{preview && (preview.total_surcharge ?? 0) > 0 ? (
 							<div className="qo-summary__row">
 								<span>Phụ thu topping</span>

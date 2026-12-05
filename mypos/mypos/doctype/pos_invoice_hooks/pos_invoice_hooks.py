@@ -238,9 +238,11 @@ def validate(doc, method=None):
     """CTKM theo TỔNG qty mỗi mã (2026-11-27, ERPNext 16.61): chạy SAU validate của ERPNext, áp lại luật đã chọn theo
     tổng qty lên các dòng cùng mã. Chi tiết: pos_api.reapply_total_qty_rules, docs/rules/options.md §7."""
     # Import trong hàm: pos_api import module này (tránh vòng import).
-    from mypos.mypos.api.pos_api import reapply_total_qty_rules
+    from mypos.mypos.api.pos_api import reapply_total_qty_rules, reapply_transaction_discount
 
-    return reapply_total_qty_rules(doc)
+    reapply_total_qty_rules(doc)
+    # Giảm trên cả hóa đơn (Pricing Rule apply_on Transaction) + điểm đã đổi, sau CTKM theo món (2026-12-05, options.md §10).
+    reapply_transaction_discount(doc)
 
 
 @frappe.whitelist()
