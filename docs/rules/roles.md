@@ -150,6 +150,8 @@ Nguồn sự thật là `PERMS` trong patch; sửa bảng này thì sửa cả p
 - Idempotent, **chỉ thêm**: DocType chưa có Custom DocPerm → `setup_custom_perms` một lần (chép DocPerm chuẩn); thiếu dòng
   (parent, role, permlevel 0) → `add_permission`; cờ trong `PERMS` đang 0 → bật. Không tắt cờ, không xóa dòng nào (kể cả dòng admin thêm tay,
   dòng trùng — dòng trùng chỉ được in cảnh báo), không đụng DocType ngoài `PERMS`, không đụng User Permission. Không thiếu gì → không ghi DB.
+- Ngoại lệ (2026-12-05): `PERMS_REVOKE` tắt đúng các cờ do lỗi cũ bật. Trước đó dòng mới luôn tạo kèm Read (`add_permission` mặc định
+  "read") nên POS MANAGER có Read trên User (S6 FAIL); nay dòng mới tạo với quyền đầu tiên của `PERMS`, migrate tắt Read đó.
 - Chạy tay: `bench --site <site> execute mypos.setup.roles.setup_roles_and_permissions` (kết quả in ra terminal: dòng `[mypos_roles] …`).
 
 ## 4. Quy tắc module
