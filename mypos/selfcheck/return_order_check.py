@@ -22,14 +22,14 @@ def check_return_order():
 	R15 giảm hóa đơn 3,33%: trả một phần nhiều lần, tổng hoàn = đã thu (không lệch 1 đồng).
 	R16 đổi điểm: trả một phần bị chặn; trả toàn bộ hoàn đủ điểm đã đổi, điểm tích còn 0.
 	R17 quản lý chi nhánh A không trả / xem được đơn chi nhánh B.
-	R18 đóng ca (giao dịch rollback): tiền mặt kỳ vọng = bán - hoàn; gộp OK, credit note trỏ hóa đơn hợp nhất; sổ kho ròng đúng.
+	R18 đóng ca thật (ERPNext commit khi gộp; dọn phiếu đóng ca / Merge Log / Sales Invoice + khôi phục Allow Negative Stock): tiền mặt kỳ vọng = bán - hoàn; gộp OK, credit note trỏ hóa đơn hợp nhất; sổ kho ròng đúng.
 	"""
 	import time
 	import traceback
 	from collections import defaultdict
 
 	import frappe
-	from frappe.utils import add_days, flt, nowdate
+	from frappe.utils import add_days, cint, flt, nowdate
 
 	from mypos.mypos.api import order_status_api as OS
 	from mypos.mypos.api import pos_api as P
@@ -41,7 +41,35 @@ def check_return_order():
 
 	DEADLOCK = getattr(frappe, "QueryDeadlockError", None) or getattr(frappe.exceptions, "QueryDeadlockError", ())
 	PREFIX = "zz.test.ret"
-	results, users_made, shops, extra = [], [], [], {"lp": None}
+	results, users_made, shops, extra, closings = [], [], [], {"lp": None}, []
+
+	def drop_closing(ce_name):
+		"""Hủy + xóa phiếu đóng ca thử: Merge Log, Sales Invoice gộp / trả (+ sổ), phiếu đóng ca (như pos_shift_report_check)."""
+		logs = frappe.get_all("POS Invoice Merge Log", filters={"pos_closing_entry": ce_name},
+			fields=["name", "consolidated_invoice", "consolidated_credit_note"])
+
+		def _drop():
+			c = frappe.get_doc("POS Closing Entry", ce_name)
+			if c.docstatus == 1:
+				c.flags.ignore_permissions = True
+				c.cancel()
+			for lg in logs:
+				for si in (lg.consolidated_invoice, lg.consolidated_credit_note):
+					if si and frappe.db.exists("Sales Invoice", si):
+						if frappe.db.get_value("Sales Invoice", si, "docstatus") == 1:
+							frappe.get_doc("Sales Invoice", si).cancel()
+						for ledger in ("GL Entry", "Payment Ledger Entry", "Stock Ledger Entry"):
+							frappe.db.delete(ledger, {"voucher_type": "Sales Invoice", "voucher_no": si})
+				if frappe.db.exists("POS Invoice Merge Log", lg.name):
+					if frappe.db.get_value("POS Invoice Merge Log", lg.name, "docstatus") == 1:
+						frappe.get_doc("POS Invoice Merge Log", lg.name).cancel()
+					frappe.delete_doc("POS Invoice Merge Log", lg.name, force=1, ignore_permissions=True)
+				for si in (lg.consolidated_credit_note, lg.consolidated_invoice):
+					if si and frappe.db.exists("Sales Invoice", si):
+						frappe.delete_doc("Sales Invoice", si, force=1, ignore_permissions=True)
+			frappe.delete_doc("POS Closing Entry", ce_name, force=1, ignore_permissions=True)
+
+		retry(_drop)
 
 	def ok(case, cond, detail=""):
 		results.append(bool(cond))
@@ -384,7 +412,7 @@ def check_return_order():
 			"territory": frappe.db.get_value("Customer", A["walk_in"], "territory"), "loyalty_program": lp.name}).insert(ignore_permissions=True).name
 		frappe.get_doc({"doctype": "Loyalty Point Entry", "loyalty_program": lp.name, "loyalty_program_tier": "Base", "customer": member,
 			"loyalty_points": 50, "purchase_amount": 0, "expiry_date": add_days(nowdate(), 365), "posting_date": nowdate(),
-			"company": company}).insert(ignore_permissions=True)
+			"company": company, "invoice_type": "POS Invoice"}).insert(ignore_permissions=True)
 		frappe.db.commit()
 
 		def points():
@@ -412,7 +440,7 @@ def check_return_order():
 		res = ret(mgr_b, nb, {fxb["codes"]["STK"]: 1})
 		ok("R17 quản lý B trả được đơn chi nhánh B", round(res["refund"]) == 10000)
 
-		# R18 đóng ca chi nhánh B (giao dịch rollback)
+		# R18 đóng ca chi nhánh B. ERPNext commit trong lúc gộp -> thiết lập tạm phải khôi phục tay (finally), phiếu đóng ca dọn ở finally ngoài.
 		nb2 = as_user(cashier_b, paid, B, [L(fxb["codes"]["STK"], 3)])
 		ret(mgr_b, nb2, {fxb["codes"]["STK"]: 1})
 		for n in (nb, nb2):
@@ -421,7 +449,9 @@ def check_return_order():
 		frappe.db.commit()
 		from erpnext.accounts.doctype.pos_closing_entry.pos_closing_entry import make_closing_entry_from_opening
 
+		prev_negative = frappe.db.get_single_value("Stock Settings", "allow_negative_stock")
 		try:
+			# Tồn thử ghi thẳng Bin (không có sổ kho) -> bút toán kho khi gộp cần cho phép âm TẠM THỜI.
 			frappe.db.set_single_value("Stock Settings", "allow_negative_stock", 1)
 			frappe.db.set_value("Item", fxb["codes"]["STK"], "valuation_rate", 1000)
 			frappe.db.set_value("Item", B["item"], "valuation_rate", 1000)
@@ -445,9 +475,12 @@ def check_return_order():
 				and voucher_type='Sales Invoice' and voucher_no in %s""", (fxb["codes"]["STK"], tuple({cons, rcons})))[0][0])
 			ok("R18 sổ kho ròng STK = -(1 + 3) + (1 + 1) = -2", round(sle) == -2, str(sle))
 		finally:
+			# ERPNext commit trong lúc gộp -> không rollback được; phiếu đóng ca + Merge Log + Sales Invoice dọn ở finally ngoài.
 			frappe.db.rollback()
-		ok("R18 đóng ca đã rollback (không còn POS Closing Entry của ca B)",
-			not frappe.db.exists("POS Closing Entry", {"pos_opening_entry": B["opening"]}))
+			if cint(frappe.db.get_single_value("Stock Settings", "allow_negative_stock")) != cint(prev_negative):
+				frappe.db.set_single_value("Stock Settings", "allow_negative_stock", cint(prev_negative))
+				frappe.db.commit()
+			closings.extend(frappe.get_all("POS Closing Entry", filters={"pos_opening_entry": B["opening"]}, pluck="name"))
 	except Exception:
 		ok("Lỗi ngoài dự kiến", False)
 		traceback.print_exc()
@@ -456,6 +489,12 @@ def check_return_order():
 		frappe.db.rollback()
 		for e in users_made:
 			frappe.clear_cache(user=e)
+		for ce_name in closings:
+			try:
+				drop_closing(ce_name)
+			except Exception as ex:  # noqa: BLE001
+				frappe.db.rollback()
+				print(f"WARN chưa dọn được phiếu đóng ca {ce_name} (hủy + xóa Merge Log / Sales Invoice tay): {str(ex)[:160]}")
 		for s in shops:
 			try:
 				zz_test_shop("drop", s["tag"])
