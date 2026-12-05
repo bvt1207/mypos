@@ -51,9 +51,11 @@ Nguyên tắc không được vi phạm:
   (món pha chế chỉ khi Chưa làm / Không thực hiện được), hàng tặng / đổi điểm chỉ trả toàn bộ, chặn chứng từ trả ngoài MYPOS; tab **"Đã trả"** (chứng từ trả),
   phiếu trả bắt buộc in như hóa đơn; POS Shift Report cột Returns; `return_order_check` → 36 test (`docs/rules/returns.md`, `CHANGELOG.md`).
   Nâng cấp: migrate + clear-cache + npm run build + bench build + restart; POS Profile phải có mode Cash.
-- 2026-12-05 (vẫn 0.5.0, sau tag v0.5.0, CHỜ TEST): POS MANAGER mua hàng (PO có Cancel / Amend — ngoại lệ duy nhất; PR / PI / Payment Entry), hook đầu phiếu
+- 2026-12-05 (vẫn 0.5.0, sau tag v0.5.0, Van báo Pass; 37 test PASS): POS MANAGER mua hàng (PO có Cancel / Amend — ngoại lệ duy nhất; PR / PI / Payment Entry), hook đầu phiếu
   Kho / Cost Center theo chi nhánh, Loyalty Point Entry lọc theo POS Profile, card Purchasing + Purchase Order Analysis, dòng Total POS Shift Report;
   `purchase_access_check` → 37 test (`docs/rules/roles.md` §10, `reports.md` §7). User Permission Manager mở rộng (seed s26).
+  Cùng ngày: POS Shift Report ô Cashier Autocomplete (sửa lỗi quyền User của Manager), hai cơ sở tiền có nhãn, giờ làm Duration / Hours / Check
+  (ca mở không cộng, Long > 12h, Zero < 1 phút, Overlap, hợp khoảng theo thu ngân) (`reports.md` §5, §8 giờ pha chế — chưa làm).
 - Tồn đọng đã biết: Sales Invoice trả thẳng (CASHIER / MANAGER có create + submit Sales Invoice) chưa chặn (`docs/rules/returns.md` §5); MYPOS Menu tra giá cố định VND (`docs/rules/menu.md` §2); role POS DISPLAY cho TV `/pos/status` (`docs/rules/order_status.md` §6);
   sửa dòng rồi Submit thẳng trên Desk (không Save) có thể bị ERPNext tính CTKM theo dòng (`docs/rules/options.md` §7).
 
