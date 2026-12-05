@@ -8,13 +8,14 @@ Gọi từ `mypos/setup/install.py`:
 - after_install  -> site cài mới (lỗi được ném ra: cài thiếu quyền thì phải biết ngay).
 - after_migrate  -> mỗi lần `bench migrate` (lỗi chỉ ghi Error Log + in cảnh báo, KHÔNG làm migrate thất bại).
 
-Idempotent, CHỈ THÊM, không bao giờ xóa / tắt:
+Idempotent, CHỈ THÊM, không bao giờ xóa / tắt (ngoại lệ: PERMS_REVOKE, xem dưới):
 - Role chưa có -> tạo với desk_access theo ROLES. Role đã có -> không đổi.
 - DocType trong PERMS chưa có Custom DocPerm nào -> setup_custom_perms MỘT lần (chép DocPerm chuẩn, role ERPNext
   khác không mất quyền).
 - Chưa có dòng (parent, role, permlevel 0) -> add_permission. Khóa này trùng khóa của update_permission_property
   (Frappe v16 không lọc if_owner ở hàm đó).
-- Cờ quyền trong PERMS đang 0 -> bật 1. Cờ khác (admin tự thêm) giữ nguyên.
+- Cờ quyền trong PERMS đang 0 -> bật 1. Cờ khác (admin tự thêm) giữ nguyên; ngoại lệ duy nhất: PERMS_REVOKE (cờ do lỗi cũ của file này bật).
+- Dòng mới tạo với đúng quyền đầu tiên của PERMS (không mặc định Read).
 - Dòng Custom DocPerm trùng (parent, role, permlevel) -> chỉ IN ra để xem tay, không xóa.
 - Không đụng DocType ngoài PERMS, không đụng User Permission. Không có gì thiếu -> không ghi DB.
 Không cấp cancel/delete/amend.
@@ -132,6 +133,13 @@ PERMS = {
 }
 
 
+# Cờ phải TẮT (ngoại lệ của quy tắc "chỉ thêm"): chỉ những cờ do lỗi cũ của _ensure_doctype bật (add_permission mặc định "read").
+# 0.4.0 bản đầu tạo dòng POS MANAGER / User với Select + Read; thiết kế là CHỈ Select (Read mở chi tiết mọi user — email / SĐT / IP).
+PERMS_REVOKE = {
+	MANAGER: {"User": ["read"]},
+}
+
+
 def _ensure_roles(stats):
 	for role, desk_access in ROLES.items():
 		if frappe.db.exists("Role", role):
@@ -191,7 +199,8 @@ def _ensure_doctype(doctype, stats):
 			continue
 		name = _perm_row(doctype, role)
 		if not name:
-			add_permission(doctype, role, 0, "read")
+			# Tạo dòng với ĐÚNG quyền đầu tiên của PERMS (trước 2026-12-05 luôn "read" -> dòng chỉ cần Select cũng bị bật Read).
+			add_permission(doctype, role, 0, ptypes[0])
 			name = _perm_row(doctype, role)
 			stats["rows"] += 1
 			changed = True
@@ -199,6 +208,19 @@ def _ensure_doctype(doctype, stats):
 		for ptype in ptypes:
 			if not current.get(ptype):
 				update_permission_property(doctype, role, 0, ptype, 1)
+				stats["flags"] += 1
+				changed = True
+
+	# Tắt đúng các cờ trong PERMS_REVOKE (chỉ cờ do lỗi cũ của chính hàm này bật); không đụng cờ nào khác.
+	for role, doctypes_of_role in PERMS_REVOKE.items():
+		ptypes = doctypes_of_role.get(doctype)
+		name = _perm_row(doctype, role) if ptypes else None
+		if not name:
+			continue
+		current = frappe.db.get_value("Custom DocPerm", name, ptypes, as_dict=True) or {}
+		for ptype in ptypes:
+			if current.get(ptype):
+				update_permission_property(doctype, role, 0, ptype, 0)
 				stats["flags"] += 1
 				changed = True
 
