@@ -16,6 +16,7 @@
 | Stock Projected Qty — bản bọc `Branch Stock Projected Qty` (link của Manager) | Item | Có | Có (không có trong card Admin) | Không | Report của mypos: gọi `execute` chuẩn, ép kho theo User Permission Warehouse áp cho Bin (§4) |
 | POS Shift Report (mypos, §5) | POS Opening Entry | Có | Có | Không | Trong report: chỉ POS Profile đọc được theo User Permission (`frappe.get_list`); lọc Branch / POS Profile ngoài quyền → lỗi quyền |
 | Stock Projected Qty — chuẩn (link của Admin) | Item | **Không** | Có | Không | Không áp quyền (truy vấn thẳng Bin) → chỉ Admin |
+| Purchase Order Analysis (0.5.0) | Purchase Order | Có | Có | Không | `build_match_conditions("Purchase Order")`: User Permission Warehouse / Cost Center trên đầu phiếu (hook bắt buộc điền, `roles.md` §10); đã chạy thật 2026-12-05 (Manager NH chỉ thấy PO của NH) |
 
 Danh sách Desk dưới Manager (chạy thật): `/app/gl-entry`, `/app/sales-invoice`, `/app/stock-ledger-entry`, `/app/bin` chỉ còn dữ liệu chi nhánh mình.
 
@@ -90,3 +91,13 @@ Danh sách Desk dưới Manager (chạy thật): `/app/gl-entry`, `/app/sales-in
 Cột **Returns** (số chứng từ trả của ca) và **Returns Amount** (tổng âm); Number of Invoices và biểu đồ theo giờ chỉ đếm hóa đơn bán; Total Amount
 và Cash là số ròng sau trả (Cash = dòng thanh toán Cash, gồm dòng âm của chứng từ trả); Average = doanh số bán / số hóa đơn bán. Chứng từ trả do
 thu ngân của ca sở hữu (`returns.md` §4) nên được gắn đúng ca, kể cả ca đang mở. Ô tóm tắt thêm "Returns" (7 ô).
+
+## 7. Dòng Total của POS Shift Report + Loyalty Point Entry (0.5.0)
+
+- **Dòng Total** (`pos_shift_report.total_row`): server tự thêm MỘT dòng cuối (cờ `is_total_row`) ở mọi Group By, cùng bộ lọc + quyền: cộng Number of
+  Invoices, Cancelled, Returns, Returns Amount, Total Amount, Cash, Bank / QR (+ Shifts khi nhóm); **Average Invoice Value tính lại** = tổng bán / tổng
+  số hóa đơn bán; cột ca / thời gian / Duration để trống. Khớp ô tóm tắt. Nhãn "Total" ở cột đầu (Group By Day: cột Date → nhãn chỉ ở formatter .js,
+  Excel export ô trống). Không dùng `add_total_row` của Frappe (cộng cả cột Average, ở cả client lẫn Excel export — đã đọc mã 16.61).
+  Hạn chế: bấm sắp xếp cột trên bảng làm dòng Total đổi chỗ (dữ liệu tự thêm, không phải footer của datatable).
+- **Loyalty Point Entry** (link ở card Menu & Promotions): Manager chỉ Read, chỉ dòng của hóa đơn thuộc POS Profile mình (`roles.md` §10). Khách
+  hàng dùng chung toàn công ty: điểm của khách ở chi nhánh khác KHÔNG hiện với Manager; Admin thấy hết.

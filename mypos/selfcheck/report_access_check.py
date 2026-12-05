@@ -8,7 +8,8 @@ def check_report_access():
 	  dữ liệu: 1 POS Invoice đã thu tiền (POS Register), 1 Stock Reconciliation (Stock Ledger / Bin / tồn dự kiến), 1 Sales Invoice
 	  (GL Entry trên TK doanh thu + Cost Center chi nhánh -> General Ledger / Gross Profit).
 	  User tạm: Manager A, Manager B (CHỈ POS MANAGER + User Permission như seed s26), System Manager, Cashier, Kitchen.
-	R1 workspace: MYPOS Manager card Reports = 5 link nhãn POS Register / Stock Ledger / Stock Projected Qty / General Ledger / Gross Profit,
+	R1 workspace: MYPOS Manager card Reports = POS Shift Report / POS Register / Stock Ledger / Stock Projected Qty / General Ledger / Gross Profit /
+	   Purchase Order Analysis (0.5.0),
 	   link "Stock Projected Qty" trỏ report bọc "Branch Stock Projected Qty"; MYPOS Admin = 5 report CHUẨN; Cashier / Kitchen không có link Report.
 	R2 Custom Role: POS MANAGER có ở POS Register / Stock Ledger / General Ledger / Gross Profit, KHÔNG có ở Stock Projected Qty chuẩn.
 	R3 ma trận mở report (`query_report.get_report_doc`, cùng kiểm tra với URL): Manager 5 (gồm report bọc), bị chặn ở Stock Projected Qty
@@ -33,9 +34,10 @@ def check_report_access():
 
 	WRAP = "Branch Stock Projected Qty"  # report bọc; hiển thị "Stock Projected Qty"
 	SHIFT = "POS Shift Report"  # report của mypos (kiểm chi tiết: pos_shift_report_check)
-	LABELS = [SHIFT, "POS Register", "Stock Ledger", "Stock Projected Qty", "General Ledger", "Gross Profit"]
-	MGR_REPORTS = [SHIFT, "POS Register", "Stock Ledger", WRAP, "General Ledger", "Gross Profit"]
-	STD_REPORTS = [SHIFT, "POS Register", "Stock Ledger", "Stock Projected Qty", "General Ledger", "Gross Profit"]
+	POA = "Purchase Order Analysis"  # 0.5.0; phạm vi chi nhánh kiểm ở purchase_access_check (P6)
+	LABELS = [SHIFT, "POS Register", "Stock Ledger", "Stock Projected Qty", "General Ledger", "Gross Profit", POA]
+	MGR_REPORTS = [SHIFT, "POS Register", "Stock Ledger", WRAP, "General Ledger", "Gross Profit", POA]
+	STD_REPORTS = [SHIFT, "POS Register", "Stock Ledger", "Stock Projected Qty", "General Ledger", "Gross Profit", POA]
 	ADMIN_REPORTS = STD_REPORTS + [WRAP]  # System Manager mở được cả bản bọc (card Admin chỉ có bản chuẩn)
 	OUTSIDE = "Trial Balance"
 	PREFIX = "zz.test.rep"
@@ -215,10 +217,10 @@ def check_report_access():
 				if frappe.db.exists("Workspace", ws) else None
 
 		ok(report_links("MYPOS Manager") == MGR_REPORTS and report_links("MYPOS Manager", "label") == LABELS,
-			"R1 MYPOS Manager: 6 link (POS Shift Report + 5), nhãn chuẩn, Stock Projected Qty -> bản bọc",
+			"R1 MYPOS Manager: 7 link (POS Shift Report + 5 + Purchase Order Analysis), nhãn chuẩn, Stock Projected Qty -> bản bọc",
 			f"{report_links('MYPOS Manager')} / {report_links('MYPOS Manager', 'label')}")
 		ok(report_links("MYPOS Admin") == STD_REPORTS and report_links("MYPOS Admin", "label") == LABELS,
-			"R1 MYPOS Admin: POS Shift Report + 5 report CHUẨN (không có bản bọc)", str(report_links("MYPOS Admin")))
+			"R1 MYPOS Admin: POS Shift Report + 5 report CHUẨN + Purchase Order Analysis (không có bản bọc)", str(report_links("MYPOS Admin")))
 		for ws in ("MYPOS Cashier", "MYPOS Kitchen"):
 			ok(report_links(ws) == [], f"R1 {ws}: không có link Report", str(report_links(ws)))
 
@@ -227,7 +229,7 @@ def check_report_access():
 			name = frappe.db.get_value("Custom Role", {"report": report}, "name")
 			return {r.role for r in frappe.get_doc("Custom Role", name).roles} if name else set()
 
-		for rep in ("POS Register", "Stock Ledger", "General Ledger", "Gross Profit"):
+		for rep in ("POS Register", "Stock Ledger", "General Ledger", "Gross Profit", POA):
 			ok({"POS MANAGER", "System Manager"} <= cr_roles(rep), f"R2 Custom Role {rep} có POS MANAGER + System Manager", str(sorted(cr_roles(rep))))
 		ok("POS MANAGER" not in cr_roles("Stock Projected Qty") and "System Manager" in cr_roles("Stock Projected Qty"),
 			"R2 Stock Projected Qty chuẩn: chỉ System Manager (không POS MANAGER)", str(sorted(cr_roles("Stock Projected Qty"))))

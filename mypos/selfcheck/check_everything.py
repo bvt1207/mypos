@@ -68,6 +68,8 @@ def check_everything(include_write=True, only=None):
 		("transaction_discount_check", "check_transaction_discount"),
 		# mypos 0.5.0: trả đơn (chỉ quản lý, trong ca, hoàn tiền mặt, chặn đường vòng; docs/rules/returns.md)
 		("return_order_check", "check_return_order"),
+		# mypos 0.5.0: quyền mua hàng của POS MANAGER, giới hạn chi nhánh, Loyalty Point Entry, card Purchasing (docs/rules/roles.md §10)
+		("purchase_access_check", "check_purchase_access"),
 	]
 	FAIL_RE = re.compile(r"^\s*FAIL\b", re.M)
 	PASS_RE = re.compile(r"^\s*(?:PASS\b|OK\s)", re.M)

@@ -1,7 +1,7 @@
 {
  "app": "mypos",
  "charts": [],
- "content": "[{\"id\":\"mypos_maS01\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Open MYPOS\",\"col\":3}},{\"id\":\"mypos_maS02\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Order Status\",\"col\":3}},{\"id\":\"mypos_maSP1\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"mypos_maC01\",\"type\":\"card\",\"data\":{\"card_name\":\"Shift & Cash\",\"col\":4}},{\"id\":\"mypos_maC02\",\"type\":\"card\",\"data\":{\"card_name\":\"Order Handling\",\"col\":4}},{\"id\":\"mypos_maC03\",\"type\":\"card\",\"data\":{\"card_name\":\"Menu & Promotions\",\"col\":4}},{\"id\":\"mypos_maC04\",\"type\":\"card\",\"data\":{\"card_name\":\"QR & Display\",\"col\":4}},{\"id\":\"mypos_maC05\",\"type\":\"card\",\"data\":{\"card_name\":\"Reports\",\"col\":4}}]",
+ "content": "[{\"id\":\"mypos_maS01\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Open MYPOS\",\"col\":3}},{\"id\":\"mypos_maS02\",\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Order Status\",\"col\":3}},{\"id\":\"mypos_maSP1\",\"type\":\"spacer\",\"data\":{\"col\":12}},{\"id\":\"mypos_maC01\",\"type\":\"card\",\"data\":{\"card_name\":\"Shift & Cash\",\"col\":4}},{\"id\":\"mypos_maC02\",\"type\":\"card\",\"data\":{\"card_name\":\"Order Handling\",\"col\":4}},{\"id\":\"mypos_maC03\",\"type\":\"card\",\"data\":{\"card_name\":\"Menu & Promotions\",\"col\":4}},{\"id\":\"mypos_maC04\",\"type\":\"card\",\"data\":{\"card_name\":\"QR & Display\",\"col\":4}},{\"id\":\"mypos_maC06\",\"type\":\"card\",\"data\":{\"card_name\":\"Purchasing\",\"col\":4}},{\"id\":\"mypos_maC05\",\"type\":\"card\",\"data\":{\"card_name\":\"Reports\",\"col\":4}}]",
  "creation": "2026-11-25 10:00:00.000000",
  "custom_blocks": [],
  "docstatus": 0,
@@ -88,7 +88,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Menu & Promotions",
-   "link_count": 4,
+   "link_count": 5,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -134,6 +134,16 @@
    "type": "Link"
   },
   {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Loyalty Point Entry",
+   "link_count": 0,
+   "link_to": "Loyalty Point Entry",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
    "description": "QR ordering codes and customer display banners.",
    "hidden": 0,
    "is_query_report": 0,
@@ -168,7 +178,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Reports",
-   "link_count": 6,
+   "link_count": 7,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -238,9 +248,80 @@
    "onboard": 0,
    "report_ref_doctype": "Sales Invoice",
    "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Purchase Order Analysis",
+   "link_count": 0,
+   "link_to": "Purchase Order Analysis",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link",
+   "report_ref_doctype": "Purchase Order"
+  },
+  {
+   "description": "Purchase orders, goods receipts, purchase invoices and supplier payments for your branch.",
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Purchasing",
+   "link_count": 5,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Purchase Order",
+   "link_count": 0,
+   "link_to": "Purchase Order",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Purchase Receipt",
+   "link_count": 0,
+   "link_to": "Purchase Receipt",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Purchase Invoice",
+   "link_count": 0,
+   "link_to": "Purchase Invoice",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Payment Entry",
+   "link_count": 0,
+   "link_to": "Payment Entry",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Supplier",
+   "link_count": 0,
+   "link_to": "Supplier",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
   }
  ],
- "modified": "2026-12-04 16:00:00.000000",
+ "modified": "2026-12-05 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "MYPOS",
  "name": "MYPOS Manager",

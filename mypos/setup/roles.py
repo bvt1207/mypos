@@ -18,7 +18,8 @@ Idempotent, CHỈ THÊM, không bao giờ xóa / tắt (ngoại lệ: PERMS_REVO
 - Dòng mới tạo với đúng quyền đầu tiên của PERMS (không mặc định Read).
 - Dòng Custom DocPerm trùng (parent, role, permlevel) -> chỉ IN ra để xem tay, không xóa.
 - Không đụng DocType ngoài PERMS, không đụng User Permission. Không có gì thiếu -> không ghi DB.
-Không cấp cancel/delete/amend.
+Không cấp delete. Không cấp cancel / amend, NGOẠI LỆ DUY NHẤT: POS MANAGER trên Purchase Order (quyết định Van 2026-12-05,
+docs/rules/roles.md §2).
 """
 
 import frappe
@@ -48,6 +49,10 @@ _INVOICE_MANAGER = _INVOICE + ["report"]
 _MASTER_RW = ["select", "read", "write", "create"]
 _LOOKUP = ["select", "read"]  # danh mục chỉ để chọn trong ô Link (0.4.0)
 _STOCK_DOC = ["select", "read", "write", "create", "submit"]  # chứng từ kho, không Cancel / Delete (0.4.0)
+# 0.5.0 mua hàng: chứng từ mua + thanh toán, không Cancel / Delete. Purchase Order là NGOẠI LỆ có Cancel + Amend (Van yêu cầu)
+# và Report (bắt buộc để mở Purchase Order Analysis: Frappe kiểm quyền report trên ref_doctype).
+_BUY_DOC = ["select", "read", "write", "create", "submit"]
+_PURCHASE_ORDER = _BUY_DOC + ["cancel", "amend", "report"]
 
 # role -> {doctype: [ptype, ...]}
 PERMS = {
@@ -119,6 +124,20 @@ PERMS = {
 		# 0.4.0: chỉ Select (không Read) — ô Link User (Cashier của POS Shift Report); gợi ý do get_cashiers lọc theo chi nhánh.
 		# Frappe 16.61 đã cho role "Desk User" Select trên User sẵn (dòng này ghi rõ ý định). Read sẽ mở chi tiết mọi user: email / SĐT / IP.
 		"User": ["select"],
+		# 0.5.0 mua hàng cho chi nhánh (docs/rules/roles.md §10). Đã chạy thật (2026-12-05, rollback): chuỗi PO -> PR -> PI -> Payment Entry
+		# chạy được chỉ với các dòng dưới + lookup sẵn có của 0.4.0; không cần thêm Select / Read nào khác. Giới hạn chi nhánh: User Permission
+		# Warehouse / Cost Center / Account (chỉ Payment Entry) / Mode of Payment + hook đầu phiếu (purchase_hooks/branch_header.py).
+		"Purchase Order": _PURCHASE_ORDER,
+		"Purchase Receipt": _BUY_DOC,
+		"Purchase Invoice": _BUY_DOC,
+		"Payment Entry": _BUY_DOC,
+		"Stock Entry Type": _LOOKUP,
+		"Supplier": ["read"],
+		"Supplier Group": ["read"],
+		"Buying Settings": ["read"],
+		"Bank Account": ["read"],
+		# Chỉ Read; lọc theo chi nhánh bằng hook permission_query_conditions / has_permission (loyalty_hooks/loyalty_perm.py).
+		"Loyalty Point Entry": ["read"],
 	},
 	# 0.4.0: Admin = System Manager xem đủ 5 report của card Reports. DocPerm chuẩn của ERPNext 16.61 không cho System Manager
 	# quyền Read / Report trên các ref_doctype này (đã kiểm trên site). Chỉ Read + Report, không ghi.
@@ -129,6 +148,14 @@ PERMS = {
 		"Stock Ledger Entry": ["read", "report"],
 		"GL Entry": ["read", "report"],
 		"Item": ["read", "report"],
+		# 0.5.0: card Purchasing + Purchase Order Analysis + Loyalty Point Entry. DocPerm chuẩn ERPNext 16.61 không cho System Manager
+		# Read các DocType này (đã kiểm trên site 2026-12-05). Chỉ Read (+ Report cho PO Analysis), không ghi.
+		"Purchase Order": ["read", "report"],
+		"Purchase Receipt": ["read"],
+		"Purchase Invoice": ["read"],
+		"Payment Entry": ["read"],
+		"Supplier": ["read"],
+		"Loyalty Point Entry": ["read"],
 	},
 }
 

@@ -16,6 +16,7 @@ def check_pos_shift_report():
 	S3 biểu đồ theo giờ (posting_time) khớp giờ các hóa đơn của A; report_summary có giờ cao điểm.
 	S5 Group By (Day / Cashier / POS Profile / Branch): tổng các nhóm = tổng theo ca; System Manager thấy nhóm A + B, Manager A không thấy B;
 	   ô tóm tắt + biểu đồ vẫn có.
+	S7 dòng Total (0.5.0): 5 chế độ Group By x bộ lọc, cộng đúng, Average tính lại, khớp ô tóm tắt, cột không cộng được để trống.
 	S6 quyền User: PERMS chỉ Select; Manager A không đọc / sửa được bản ghi User chi nhánh khác; ô Cashier (get_cashiers) chỉ thu ngân chi nhánh
 	   mình; WARN nếu danh sách / ô Link User chung lộ tên user chi nhánh khác (Select mặc định của role Desk User trong Frappe).
 	S4 quyền: Manager A chỉ thấy ca của A, lọc Branch / POS Profile của B -> lỗi quyền; Manager B ngược lại; Cashier / Kitchen không mở được;
@@ -79,7 +80,11 @@ def check_pos_shift_report():
 		return as_user(user, lambda: qr_run(REPORT, filters=filters, ignore_prepared_report=True))
 
 	def rows_of(res):
-		return [r for r in res.get("result") or [] if isinstance(r, dict) and r.get("opening")]
+		return [r for r in res.get("result") or [] if isinstance(r, dict) and r.get("opening") and not r.get("is_total_row")]
+
+	def total_of(res):
+		tot = [r for r in res.get("result") or [] if isinstance(r, dict) and r.get("is_total_row")]
+		return tot
 
 	def opening(profile, user, start, mop):
 		doc = frappe.get_doc({"doctype": "POS Opening Entry", "period_start_date": start, "posting_date": get_datetime(start).date(),
@@ -269,7 +274,8 @@ def check_pos_shift_report():
 			base = rows_of(run(who, D))
 			for gb in ("Day", "Cashier", "POS Profile", "Branch"):
 				res = run(who, {**D, "group_by": gb})
-				grows = [r for r in res.get("result") or [] if isinstance(r, dict) and r.get("group") not in (None, "")]
+				grows = [r for r in res.get("result") or [] if isinstance(r, dict) and r.get("group") not in (None, "")
+					and not r.get("is_total_row")]
 				ok(grows and sums(grows, True) == sums(base), f"S5 {label} Group By {gb}: tổng các nhóm = tổng theo ca",
 					f"nhóm {sums(grows, True)} / ca {sums(base)}")
 				ok(len(res.get("report_summary") or []) == 7 and res.get("chart"), f"S5 {label} Group By {gb}: còn ô tóm tắt + biểu đồ")
@@ -281,6 +287,39 @@ def check_pos_shift_report():
 					else:
 						ok(a_mark in groups and b_mark not in groups, f"S5 Manager A Group By {gb}: có nhóm A, không có nhóm B",
 							str(sorted(groups)))
+
+		# S7 dòng Total (0.5.0): mỗi chế độ Group By + bộ lọc (Branch, Cashier, Manager A): đúng 1 dòng cuối, cộng cột số, Average tính lại,
+		# khớp ô tóm tắt; ca / thời gian để trống; bảng rỗng -> không có dòng Total.
+		def summary_of(res, label):
+			return next((x.get("value") for x in res.get("report_summary") or [] if x.get("label") == label), None)
+
+		cases = [(sysmgr, "System Manager", D), (sysmgr, "System Manager lọc Branch A", {**D, "branch": A["branch"]}),
+			(sysmgr, "System Manager lọc Cashier B", {**D, "cashier": cashier_b}), (mgr["A"], "Manager A", D)]
+		for who, label, flt_ in cases:
+			for gb in ("Shift", "Day", "Cashier", "POS Profile", "Branch"):
+				res = run(who, {**flt_, "group_by": gb})
+				result = [r for r in res.get("result") or [] if isinstance(r, dict)]
+				body = [r for r in result if not r.get("is_total_row")]
+				tot = total_of(res)
+				good = len(tot) == 1 and result and result[-1] is tot[0]
+				t = tot[0] if tot else {}
+				exp = sums(body, gb != "Shift")
+				got = {f: round(flt(t.get(f)), 2) for f in FIELDS}
+				got["shifts"] = int(t.get("shifts") or 0) if gb != "Shift" else len(body)
+				sales = sum(flt(r.get("sales")) for r in body)
+				avg_ok = round(flt(t.get("average")), 2) == round(sales / exp["invoices"], 2) if exp["invoices"] else not flt(t.get("average"))
+				ok(good and got == exp and avg_ok, f"S7 {label} Group By {gb}: 1 dòng Total cuối, cộng đúng, Average = tổng bán / số hóa đơn",
+					f"Total {got} avg {t.get('average')} / mong đợi {exp} avg {sales}/{exp['invoices']}")
+				ok(int(summary_of(res, "Invoices") or 0) == int(t.get("invoices") or 0)
+					and round(flt(summary_of(res, "Total Amount"))) == round(flt(t.get("total")))
+					and round(flt(summary_of(res, "Average Invoice Value"))) == round(flt(t.get("average"))),
+					f"S7 {label} Group By {gb}: Total khớp ô tóm tắt (Invoices, Total Amount, Average)")
+				blank = ("closing", "pos_profile", "branch", "cashier", "start", "end", "duration") if gb == "Shift" else ("cashier_name",)
+				ok(all(not t.get(f) for f in blank) and (t.get("opening") == "Total" if gb == "Shift" else
+					(t.get("group") in (None, "") if gb == "Day" else t.get("group") == "Total")),
+					f"S7 {label} Group By {gb}: nhãn Total ở cột đầu, cột không cộng được để trống", str({f: t.get(f) for f in blank}))
+		res = run(sysmgr, {**D, "branch": B["branch"], "cashier": "Administrator"})
+		ok(not total_of(res) and not (res.get("result") or []), "S7 bảng rỗng -> không có dòng Total")
 
 		# S6 quyền User: POS MANAGER chỉ Select (không Read / ghi); ô Cashier (get_cashiers) chỉ thu ngân của chi nhánh mình
 		from mypos.mypos.report.pos_shift_report.pos_shift_report import get_cashiers

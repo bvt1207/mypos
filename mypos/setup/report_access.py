@@ -30,6 +30,9 @@ REPORT_ROLES = {
 	"General Ledger": (MANAGER, ADMIN),
 	"Gross Profit": (MANAGER, ADMIN),
 	"Stock Projected Qty": (ADMIN,),
+	# 0.5.0: lọc chi nhánh bằng build_match_conditions("Purchase Order") (User Permission Warehouse / Cost Center trên đầu phiếu, hook
+	# purchase_hooks/branch_header.py bắt buộc điền) — đã chạy thật 2026-12-05 (Manager NH chỉ thấy PO của NH).
+	"Purchase Order Analysis": (MANAGER, ADMIN),
 }
 # report -> role mypos từng thêm nay phải GỠ khỏi Custom Role (chỉ gỡ đúng các role này, không đụng role khác).
 REPORT_ROLES_REMOVE = {

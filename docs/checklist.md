@@ -27,6 +27,19 @@ Chi tiết: `deploy.md` §5. User test KHÔNG có role `Workspace Manager`.
 | R3 | Manager chi nhánh X | Đổi bộ lọc sang chi nhánh / kho / POS Profile khác; gõ URL report Stock Projected Qty chuẩn | Lỗi quyền hoặc không có dữ liệu của chi nhánh khác | |
 | R4 | Manager chi nhánh X | POS Shift Report 7 ngày | Ca của chi nhánh X: số hóa đơn, Cash / Bank, giờ cao điểm khớp màn Orders / phiếu đóng ca | |
 | R5 | Cashier, Kitchen | Gõ URL `/app/query-report/POS Shift Report`, `/app/query-report/General Ledger` | Không có quyền | |
+| R6 | Manager chi nhánh X | POS Shift Report, lần lượt Group By Shift / Day / Cashier / POS Profile / Branch | Dòng **Total** in đậm cuối bảng; cộng đúng; Average = Total Amount bán / số hóa đơn; khớp ô tóm tắt | |
+
+## A3. Mua hàng của Manager (0.5.0, `docs/rules/roles.md` §10)
+
+| # | Tài khoản | Thao tác | Mong đợi | PASS / FAIL |
+|---|---|---|---|---|
+| P1 | Manager NH | MYPOS Manager → Purchasing → Purchase Order → New: NCC, món, kho dòng = kho NH (không chọn Cost Center) → Save → Submit | Submit được; đầu phiếu tự có Kho + Cost Center NH; dòng hàng Cost Center NH | |
+| P2 | Manager NH | PO vừa tạo → Create → Purchase Receipt → Submit → Create → Purchase Invoice → Submit → Create → Payment → Mode of Payment Cash NH → Submit | Cả chuỗi submit được; Payment Entry trả từ TK Cash NH vào Creditors | |
+| P3 | Manager NH | Mở Purchase Order Analysis; mở Loyalty Point Entry | Chỉ PO / điểm của NH | |
+| P4 | Manager NH | Đổi kho / Cost Center / Mode of Payment sang Lê Lợi; gõ URL một PO / Payment Entry của Lê Lợi | Không chọn được / lỗi quyền | |
+| P5 | Manager NH | PO nháp đã submit → Cancel → Amend; thử Cancel Purchase Receipt / Invoice / Payment Entry | PO cancel + amend được; các phiếu khác không có nút Cancel / Delete | |
+| P6 | Administrator | MYPOS Admin → Purchasing, Purchase Order Analysis, Loyalty Point Entry | Mở được, thấy mọi chi nhánh | |
+| P7 | Cashier, Kitchen | Gõ URL `/app/purchase-order`, `/app/loyalty-point-entry`, `/app/query-report/Purchase Order Analysis` | Không có quyền; workspace không có link | |
 
 ## B. Bán hàng tại quầy
 

@@ -158,6 +158,14 @@ after_migrate = "mypos.setup.install.after_migrate"
 # -----------
 # Permissions evaluated in scripted ways
 
+# 0.5.0: Loyalty Point Entry không có ô chi nhánh -> POS MANAGER chỉ thấy điểm từ hóa đơn của POS Profile mình (purchase_hooks/loyalty_perm.py).
+permission_query_conditions = {
+	"Loyalty Point Entry": "mypos.mypos.doctype.purchase_hooks.loyalty_perm.get_permission_query_conditions",
+}
+has_permission = {
+	"Loyalty Point Entry": "mypos.mypos.doctype.purchase_hooks.loyalty_perm.has_permission",
+}
+
 # permission_query_conditions = {
 # 	"Event": "frappe.desk.doctype.event.event.get_permission_query_conditions",
 # }
@@ -207,6 +215,11 @@ doc_events = {
 	"Stock Ledger Entry": {
 		"on_submit": "mypos.mypos.doctype.pos_invoice_hooks.change_feed.on_stock_ledger_change",
 	},
+	# 0.5.0 mua hàng: đầu phiếu Kho / Cost Center theo chi nhánh cho user bị User Permission giới hạn (purchase_hooks/branch_header.py,
+	# docs/rules/roles.md §10). Danh sách / report chỉ lọc theo ô đầu phiếu.
+	**{dt: {"validate": "mypos.mypos.doctype.purchase_hooks.branch_header.validate"} for dt in (
+		"Purchase Order", "Purchase Receipt", "Purchase Invoice", "Payment Entry", "Stock Entry",
+	)},
 	# MYPOS Buzzer: validate là native lifecycle method của Document -> Frappe tự gọi, không đăng ký ở đây.
 }
 

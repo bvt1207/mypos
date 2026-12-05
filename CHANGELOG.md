@@ -24,6 +24,14 @@ Luồng **trả đơn** ở màn Đơn hàng (/pos). Có **thay đổi hành vi*
   `custom_return_request_id`; trạng thái pha chế mới **"Đã trả hàng"**.
 - POS Shift Report: cột **Returns** + **Returns Amount**, ô tóm tắt Returns.
 - Selfcheck `return_order_check` (R1–R18) → 36 test.
+- **Mua hàng cho POS MANAGER** (bổ sung sau tag v0.5.0, vẫn ghi vào 0.5.0 theo quyết định Van): quyền Purchase Order (S R W C Sub + **Cancel / Amend** —
+  ngoại lệ duy nhất có Cancel) / Purchase Receipt / Purchase Invoice / Payment Entry (S R W C Sub), Stock Entry Type (S R), Supplier / Supplier Group /
+  Buying Settings / Bank Account / Loyalty Point Entry (R); System Manager Read các DocType này (+ Report PO). Hook đầu phiếu theo chi nhánh
+  (`purchase_hooks/branch_header.py`) và lọc Loyalty Point Entry theo POS Profile (`purchase_hooks/loyalty_perm.py`) (`docs/rules/roles.md` §10).
+- Workspace MYPOS Manager / Admin: card **Purchasing** (Purchase Order, Purchase Receipt, Purchase Invoice, Payment Entry, Supplier), link
+  **Loyalty Point Entry** (Menu & Promotions), report **Purchase Order Analysis** (card Reports, Custom Role POS MANAGER + System Manager).
+- POS Shift Report: **dòng Total** cuối bảng ở mọi Group By (cộng cột số, Average Invoice Value tính lại = tổng bán / tổng số hóa đơn; khớp ô tóm tắt).
+- Selfcheck `purchase_access_check` (P1–P9) → 37 test; `pos_shift_report_check` S7 (dòng Total); `report_access_check` thêm Purchase Order Analysis.
 
 ### Changed
 - **Chứng từ trả POS Invoice chỉ tạo được qua MYPOS**: Desk "Create > Return" bị gỡ; REST / `make_sales_return` + insert / import bị chặn ở
@@ -33,12 +41,17 @@ Luồng **trả đơn** ở màn Đơn hàng (/pos). Có **thay đổi hành vi*
 - POS Shift Report: Total Amount và Cash là số ròng sau trả; Average Invoice Value = doanh số bán / số hóa đơn bán.
 - `set_kitchen_status`, `resolve_open_order` khóa dòng đơn (FOR UPDATE) trước khi đọc.
 - Webhook SePay bỏ qua chứng từ trả khi tìm đơn theo mã thanh toán.
+- Chứng từ mua / Payment Entry / Stock Entry của user bị User Permission giới hạn: BẮT BUỘC Kho / Cost Center ở đầu phiếu (tự điền khi xác định được);
+  dòng hàng mang Cost Center mặc định công ty được đổi sang Cost Center đầu phiếu.
 
 ### Upgrade
 - `bench --site <site> migrate` (Custom Field mới, lựa chọn "Đã trả hàng"), `bench --site <site> clear-cache`, `cd apps/mypos/pos && npm run build`,
   `bench build --app mypos`, `bench restart`.
 - POS Profile phải có Mode of Payment loại **Cash** trong bảng Payments để trả đơn.
 - Quy trình trả hàng trên Desk (Create > Return) không còn dùng được: trả tại màn Đơn hàng; đơn đã đóng ca xử lý ngoài MYPOS (kế toán).
+- Mua hàng (bổ sung): `migrate` (PERMS, Custom Role Purchase Order Analysis, workspace), `clear-cache`, `bench build --app mypos` (formatter POS Shift
+  Report), `restart` (hooks mới). User Permission cho Manager theo `docs/rules/roles.md` §10 (seed s26 trên DEV). Tag `v0.5.0` đã phát hành trước
+  phần này — không chứa phần mua hàng.
 
 ## [0.4.0] — 2026-12-04
 

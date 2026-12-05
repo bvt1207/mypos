@@ -69,4 +69,16 @@ frappe.query_reports["POS Shift Report"] = {
 			default: "Shift",
 		},
 	],
+	// Dòng Total do server thêm cuối bảng (is_total_row, 0.5.0): in đậm, cột đầu hiện "Total" (không thành link; Group By Day là cột
+	// Date nên server để trống giá trị). Không dùng add_total_row của Frappe: nó cộng cả cột Average.
+	formatter(value, row, column, data, default_formatter) {
+		if (data && data.is_total_row) {
+			if (column.fieldname === "opening" || column.fieldname === "group") {
+				return `<b>${__("Total")}</b>`;
+			}
+			const formatted = default_formatter(value, row, column, data);
+			return formatted ? `<b>${formatted}</b>` : formatted;
+		}
+		return default_formatter(value, row, column, data);
+	},
 };

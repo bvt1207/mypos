@@ -12,6 +12,7 @@ Bank / QR = mọi loại khác (Bank, cả General / Phone nếu có).
 Biểu đồ: số hóa đơn theo giờ 0-23 của posting_time (giờ site Asia/Ho_Chi_Minh). Doanh thu theo giờ ở report_summary (cùng một trục với số hóa đơn
 thì cột không đọc được).
 Group By (Shift mặc định | Day | Cashier | POS Profile | Branch): cộng dồn các dòng ca; ô tóm tắt + biểu đồ không đổi theo Group By.
+Dòng Total cuối bảng (0.5.0, `total_row`): cộng cột số, Average tính lại; khớp ô tóm tắt (Invoices, Total Amount, Average, Returns).
 Ô Cashier: `get_cashiers` (chỉ thu ngân của POS Profile được xem); POS MANAGER chỉ có Select trên User (không Read).
 Quyền: report chỉ POS MANAGER + System Manager. Không phải System Manager: chỉ POS Profile đọc được theo User Permission (frappe.get_list);
 lọc Branch / POS Profile ngoài quyền -> lỗi quyền. Khoảng ngày tối đa MAX_DAYS.
@@ -256,6 +257,27 @@ def group_rows(rows, group_by):
 	return out
 
 
+TOTAL_FIELDS = ("invoices", "cancelled", "returns", "returns_amount", "total", "cash", "bank")
+
+
+def total_row(rows, group_by=GROUP_SHIFT):
+	"""Dòng Total cuối bảng (0.5.0). Cộng các cột số; Average Invoice Value TÍNH LẠI = tổng bán / tổng số hóa đơn (không cộng các
+	giá trị trung bình); cột không cộng được (ca, thời gian, Duration...) để trống. Không dùng `add_total_row` của Frappe vì nó cộng cả
+	cột Average (client `report_column_total` và Excel export `query_report.add_total_row`, Frappe 16.61).
+	Nhãn "Total" ở cột đầu (Shift: opening; nhóm: group), trừ Group By Day (cột Date: nhãn chỉ dựng ở formatter .js)."""
+	row = {"is_total_row": 1}
+	for f in TOTAL_FIELDS:
+		row[f] = sum(r[f] for r in rows)
+	row["sales"] = sum(r["sales"] for r in rows)
+	row["average"] = (row["sales"] / row["invoices"]) if row["invoices"] else 0
+	if group_by == GROUP_SHIFT:
+		row["opening"] = _("Total")
+	else:
+		row["shifts"] = sum(r["shifts"] for r in rows)
+		row["group"] = None if group_by == "Day" else _("Total")
+	return row
+
+
 def get_group_columns(group_by):
 	_key, label, fieldtype, options = GROUPS[group_by]
 	cols = [{"label": _(label), "fieldname": "group", "fieldtype": fieldtype, "options": options, "width": 180}]
@@ -334,5 +356,8 @@ def execute(filters=None):
 	]
 	if filters.group_by != GROUP_SHIFT:
 		# Ô tóm tắt + biểu đồ theo giờ tính trên toàn bộ ca của bộ lọc (không phụ thuộc Group By).
-		return get_group_columns(filters.group_by), group_rows(rows, filters.group_by), None, chart, summary
-	return get_columns(), rows, None, chart, summary
+		grouped = group_rows(rows, filters.group_by)
+		data = grouped + [total_row(grouped, filters.group_by)] if grouped else grouped
+		return get_group_columns(filters.group_by), data, None, chart, summary
+	data = rows + [total_row(rows)] if rows else rows
+	return get_columns(), data, None, chart, summary

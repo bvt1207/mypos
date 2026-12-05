@@ -52,11 +52,12 @@ Quy ước mỗi script:
 | | `gift_name_check.check_gift_names` (dòng hàng tặng hiện tên món / "<món gốc> · <size>", tặng đúng biến thể đã mua; preview /pos + /order, màn khách, đơn nháp, chi tiết đơn, Pha chế) | Quán thử + biến thể tạm |
 | | `return_order_check.check_return_order` (0.5.0: trả đơn R1–R18 — món không pha chế / pha chế Chưa làm / Đã làm / hỗn hợp / Không thực hiện được, trả một phần nhiều lần 90k = 30k + 60k, hoàn Cash kể cả gốc QR, tồn khả dụng + bundle, chặn Desk / REST / ngữ cảnh khác, quyền: thu ngân trả được trong ca của mình + System Manager trả được + pha chế bị chặn, đơn đã trả vẫn ở "Đã thanh toán", ca (quản lý + thu ngân), tranh chấp tuần tự, request_id lặp, hàng tặng / giảm hóa đơn 3,33% / đổi điểm, chi nhánh (quản lý / thu ngân A không trả được đơn B, thu ngân B trả được), đóng ca thật rồi dọn (ERPNext commit khi gộp): tiền mặt kỳ vọng + chứng từ "Chưa in" không chặn đóng ca + credit note + sổ kho;
 R19 tab "Đã trả": mã chứng từ trả về, danh sách chỉ chứng từ trả, thẻ / chi tiết, số đếm, ghi "Đã in" (quyền, chi nhánh), Lịch sử) | 2 quán thử + tồn tạm + user / Loyalty Program tạm |
+| | `purchase_access_check.check_purchase_access` (0.5.0: mua hàng P1–P9 — ma trận quyền Custom DocPerm (cancel / amend chỉ PO, không delete), chuỗi PO → PR → PI → Payment Entry của Manager A / B + hook đầu phiếu, chặn kho / Cost Center / tài khoản / Mode of Payment chi nhánh khác, Manager 2 kho thiếu kho đầu phiếu, không thấy / không mở chứng từ mua + Stock Entry chi nhánh khác, cancel + amend PO, Purchase Order Analysis theo chi nhánh, Loyalty Point Entry theo chi nhánh, workspace, System Manager đọc được; WARN: phiếu trống đầu phiếu do Admin tạo / có sẵn trên site) | 2 quán thử + kho / Cost Center / TK / Mode of Payment / NCC / món tạm + user tạm |
 | Công cụ | `test_shop.zz_test_shop` (dựng / dọn / liệt kê quán thử), `check_everything.check_everything` (chạy gộp) | — |
 
-Tổng: 1 điều kiện nền + 3 chỉ đọc + 4 ghi không cần quán + 28 ghi quán thử = 36 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
+Tổng: 1 điều kiện nền + 3 chỉ đọc + 4 ghi không cần quán + 29 ghi quán thử = 37 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
 `remove_api_key_patch_check`; 0.3.0: thêm 6 test tồn kho / Gửi pha chế; 0.3.1: `desktop_icon_check` → `dock_check`; 2026-12-04: thêm `gift_name_check`; 0.4.0: thêm `report_access_check`, `pos_shift_report_check`;
-0.5.0: thêm `return_order_check`, `pos_shift_report_check` kiểm thêm cột Returns).
+0.5.0: thêm `return_order_check`, `pos_shift_report_check` kiểm thêm cột Returns; bổ sung: `purchase_access_check`, `pos_shift_report_check` S7 dòng Total).
 
 Tồn tạm (`stock_fixture.zz_stock_fixture`): món `ZZTEST-*-<mã>` quản lý tồn + Bin ở kho của POS Profile thử, ghi thẳng `Bin.actual_qty`
 (KHÔNG tạo Stock Entry / sổ kho / bút toán), Product Bundle tạm; dọn Bin + Product Bundle trước khi dọn quán thử. `zz_test_shop("list")`

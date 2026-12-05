@@ -36,7 +36,7 @@ Không đặt User Permission cho System Manager / Admin (thấy mọi chi nhán
 
 ## 2. Bảng quyền (permlevel 0; S=Select R=Read W=Write C=Create Sub=Submit)
 
-Không cấp Cancel / Delete / Amend.
+Không cấp Delete. Không cấp Cancel / Amend — **ngoại lệ duy nhất: POS MANAGER trên Purchase Order** (Van yêu cầu 2026-12-05, §10).
 
 | DocType | CASHIER | KITCHEN | MANAGER |
 |---------|---------|---------|---------|
@@ -70,9 +70,15 @@ Không cấp Cancel / Delete / Amend.
 | Promotional Scheme (0.4.0) | — | — | S R W C |
 | Stock Ledger Entry (0.4.0, report) | — | — | R Report |
 | Item: thêm Report (0.4.0, report Stock Projected Qty) | — | — | + Report |
+| Purchase Order (0.5.0) | — | — | S R W C Sub **Cancel Amend** Report |
+| Purchase Receipt, Purchase Invoice, Payment Entry (0.5.0) | — | — | S R W C Sub |
+| Stock Entry Type (0.5.0) | — | — | S R |
+| Supplier, Supplier Group, Buying Settings, Bank Account (0.5.0) | — | — | R |
+| Loyalty Point Entry (0.5.0, lọc chi nhánh bằng hook, §10) | — | — | R |
 
 System Manager (0.4.0, khóa `ADMIN` trong `PERMS`): Read + Report trên POS Invoice, Sales Invoice, Stock Ledger Entry, GL Entry, Item, POS Opening Entry —
-để Admin mở đủ 5 report của card Reports (`reports.md`). Quyền mở report (Custom Role): `mypos/setup/report_access.py`.
+để Admin mở đủ 5 report của card Reports (`reports.md`). 0.5.0: thêm Read trên Purchase Order (+ Report, Purchase Order Analysis), Purchase Receipt,
+Purchase Invoice, Payment Entry, Supplier, Loyalty Point Entry (DocPerm chuẩn ERPNext 16.61 không cho System Manager; đã kiểm 2026-12-05). Quyền mở report (Custom Role): `mypos/setup/report_access.py`.
 
 Nguồn sự thật là `PERMS` trong patch; sửa bảng này thì sửa cả patch.
 
@@ -285,3 +291,39 @@ API hiện dùng `frappe.get_all` / `ignore_permissions=True` nên role chưa ch
   trả tạo bằng `ignore_permissions` dưới user thu ngân của ca, sau khi kiểm quyền ở API).
 - Chứng từ trả POS Invoice ngoài MYPOS bị chặn cho MỌI role (guard ở validate). Hiện trạng chưa đổi (ghi nhận 2026-12-05): CASHIER / MANAGER có
   create + submit Sales Invoice (`PERMS`); không role MYPOS nào có Cancel POS Invoice.
+
+## 10. Mua hàng cho chi nhánh (0.5.0)
+
+- **Quyền** (`PERMS`, §2): POS MANAGER tạo / submit Purchase Order → Purchase Receipt → Purchase Invoice → Payment Entry; Cancel + Amend CHỈ
+  Purchase Order (ngoại lệ Van yêu cầu); không Delete ở đâu. Đã chạy thật (2026-12-05, rollback, Manager NH): chuỗi trên chạy được chỉ với quyền ở
+  §2 + lookup 0.4.0, **không cần thêm Select / Read nào khác**. Các ô tùy chọn trên form KHÔNG có quyền (để trống được; muốn dùng thì cấp Select + Read
+  qua `PERMS`): Project, Tax Category, Purchase Taxes and Charges Template, Shipping Rule, Incoterm, Payment Terms Template / Payment Term, Terms and
+  Conditions, Material Request, Supplier Quotation, Batch, Quality Inspection... Client chỉ đọc Single Buying Settings (đã cấp).
+- **Giới hạn chi nhánh = User Permission** (cấu hình theo user, seed s26):
+
+  | Allow | applicable_for (thêm 0.5.0) | Giá trị |
+  |---|---|---|
+  | Warehouse | Purchase Order, Purchase Receipt, Purchase Invoice | kho chi nhánh |
+  | Cost Center | Purchase Order, Purchase Receipt, Purchase Invoice, Payment Entry, Stock Entry | Cost Center chi nhánh |
+  | Account | **chỉ** Payment Entry | 6 TK chi nhánh + TK phải trả mặc định Company (dùng chung) |
+  | Mode of Payment | Payment Entry, Purchase Invoice, Purchase Order | Cash + QR Bank Transfer của chi nhánh |
+
+  Không áp Account cho PO / PR / PI (`credit_to` = Creditors, `expense_account` có TK dùng chung như Stock Received But Not Billed → chặn nhầm).
+  Supplier / Supplier Group dùng chung: không giới hạn (đúng thiết kế).
+- **Cơ chế Frappe 16.61 (đã đọc mã + chạy thật)**: mở / lưu / submit phiếu kiểm User Permission trên MỌI ô Link của đầu phiếu VÀ dòng con
+  (`permissions.has_user_permission`, applicable_for = DocType cha); danh sách + report (`build_match_conditions`) chỉ xét ô ĐẦU PHIẾU, mỗi ô
+  "trống hoặc thuộc danh sách" (Strict = 0), các ô ghép AND. Payment Entry của B (`paid_from` = TK B) không hiện với Manager A.
+- **Hook đầu phiếu** (`purchase_hooks/branch_header.py`, doc_events `validate` của PO / PR / PI / Payment Entry / Stock Entry; bỏ qua System Manager /
+  Administrator và user không bị User Permission): tự điền Kho / Cost Center đầu phiếu (user chỉ có một giá trị được phép, hoặc mọi dòng cùng giá trị);
+  dòng có Cost Center trống / = mặc định công ty ngoài quyền (ERPNext điền "Main - LC" vào dòng hàng → Submit bị chặn, đã chạy thật) → lấy theo đầu
+  phiếu; vẫn trống → lỗi "Thiếu kho đầu phiếu" / "Thiếu Cost Center". Bắt buộc: PO / PR / PI Kho + Cost Center; Payment Entry Cost Center; Stock Entry
+  ít nhất một kho đầu phiếu + Cost Center.
+- **Loyalty Point Entry** (`purchase_hooks/loyalty_perm.py`, `permission_query_conditions` + `has_permission`): POS MANAGER (không phải System Manager)
+  chỉ thấy dòng có hóa đơn (POS Invoice / Sales Invoice) thuộc POS Profile đọc được theo User Permission; dòng không có hóa đơn → chỉ Admin.
+- **Còn KHÔNG giới hạn chắc chắn** (selfcheck `purchase_access_check` in WARN):
+  - Phiếu trống ô đầu phiếu do Admin tạo hoặc tạo trước bản này: hiện trong DANH SÁCH / report của mọi Manager (mở phiếu vẫn bị chặn nếu dòng con
+    thuộc chi nhánh khác). Admin tạo phiếu cho chi nhánh: điền Kho + Cost Center đầu phiếu.
+  - Stock Entry chuyển kho giữa hai chi nhánh: Manager không submit được (kho bên kia bị chặn) → Admin làm.
+  - Purchase Invoice "Is Paid" chọn `cash_bank_account` của chi nhánh khác: không chặn bằng Account; chỉ chặn qua Mode of Payment khi có chọn mode.
+    [Unverified] chưa chạy thật ca này.
+  - Manager thiếu User Permission → thấy mọi chi nhánh (như 0.4.0).
