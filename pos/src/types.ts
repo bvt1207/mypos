@@ -165,6 +165,10 @@ export interface OrderSummary {
 	buzzer: string;
 	buzzer_number: string | null;
 	creation: string;
+	/** Trả hàng (0.5.0): "" | "Đã trả một phần" | "Đã trả toàn bộ". */
+	custom_return_state?: string;
+	/** Tổng tiền đã hoàn (dương). */
+	custom_returned_amount?: number;
 }
 
 export interface OrderItem {
@@ -173,6 +177,56 @@ export interface OrderItem {
 	qty: number;
 	rate: number;
 	amount: number;
+}
+
+/** Một chứng từ trả của đơn (get_order_detail.returns). amount = tiền đã hoàn (dương). */
+export interface OrderReturn {
+	name: string;
+	amount: number;
+	reason: string;
+	by: string;
+	at: string;
+}
+
+/** Dòng trong hộp "Trả đơn" (return_api.get_return_options). */
+export interface ReturnLine {
+	row: string;
+	item_code: string;
+	item_name: string;
+	size: string;
+	qty: number;
+	returned_qty: number;
+	remaining_qty: number;
+	returnable_qty: number;
+	locked: boolean;
+	lock_reason: string;
+	send_to_kitchen: number;
+	is_free_item: number;
+	/** Tiền hoàn ước tính / đơn vị (chỉ hiển thị; số thật do preview_return tính). */
+	unit_refund: number;
+	options?: LineOption[];
+}
+
+export interface ReturnOptions {
+	invoice_name: string;
+	/** partial: chọn từng dòng / số lượng; full_only: chỉ trả toàn bộ phần còn lại; blocked: không trả được. */
+	mode: "partial" | "full_only" | "blocked";
+	reason: string;
+	paid: number;
+	refunded: number;
+	refundable: number;
+	cash_mode: string;
+	currency: string;
+	lines: ReturnLine[];
+}
+
+export interface ReturnResult {
+	invoice_name: string;
+	return_name: string;
+	refund: number;
+	return_state: string;
+	returned_amount: number;
+	idempotent: number;
 }
 
 /** Chế độ màn Orders: ca đang mở (mặc định) hoặc lịch sử theo ngày (chỉ MANAGER). */
@@ -238,6 +292,19 @@ export interface OrderDetail {
 	transaction_discount_label?: string;
 	/** Phụ thu tùy chọn món đã lưu trên hóa đơn. */
 	total_surcharge?: number;
+	/** Trả hàng (0.5.0, docs/rules/returns.md). */
+	is_return?: number;
+	return_against?: string;
+	/** Chỉ ở chứng từ trả: lý do / người / giờ trả. */
+	return_reason?: string;
+	return_by?: string;
+	return_at?: string;
+	return_state?: string;
+	returned_amount?: number;
+	returns?: OrderReturn[];
+	/** Server tính (chỉ quản lý): còn trả được không + lý do khi không. */
+	can_return?: boolean;
+	return_block_reason?: string;
 }
 
 export interface LoyaltyInfo {
@@ -351,6 +418,10 @@ export interface OrderItem {
 	pricing_rules?: string[];
 	/** 0 = món không qua pha chế (lấy tại quầy): không in tem ly / phiếu pha chế. */
 	send_to_kitchen?: number;
+	/** Tên dòng POS Invoice Item + số lượng đã trả (0.5.0). */
+	row?: string;
+	returned_qty?: number;
+	is_free_item?: number;
 }
 
 export interface PricingPreviewItem {

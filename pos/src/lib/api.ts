@@ -18,6 +18,8 @@ import type {
 	CustomerDisplayState,
 	LoyaltyInfo,
 	PricingPreview,
+	ReturnOptions,
+	ReturnResult,
 	ServeQueueItem,
 	StockAvailability,
 } from "../types";
@@ -30,6 +32,8 @@ const API_BASE =
 const DISPLAY_API_BASE = API_BASE.replace(/\.pos_api$/, ".customer_display_api");
 // Màn theo dõi đơn (/pos/status): order_status_api.py, chỉ đọc.
 const STATUS_API_BASE = API_BASE.replace(/\.pos_api$/, ".order_status_api");
+// Trả đơn (0.5.0, chỉ quản lý): return_api.py.
+const RETURN_API_BASE = API_BASE.replace(/\.pos_api$/, ".return_api");
 
 function csrfToken(): string {
 	const meta = document.querySelector('meta[name="csrf-token"]');
@@ -174,6 +178,18 @@ export const api = {
 		"cancel_draft_order",
 		{ invoice_name, force, reason, note }
 	),
+	// Trả đơn (quản lý). Server là nguồn quyết định: dòng trả được, số tiền hoàn, chặn khi không đủ điều kiện.
+	getReturnOptions: (invoice_name: string) =>
+		call<ReturnOptions>("get_return_options", { invoice_name }, { base: RETURN_API_BASE }),
+	previewReturn: (invoice_name: string, items: Array<{ row: string; qty: number }>, signal?: AbortSignal) =>
+		call<{ refund: number; is_final: boolean; cash_mode: string; currency: string }>(
+			"preview_return",
+			{ invoice_name, items },
+			{ base: RETURN_API_BASE, signal }
+		),
+	/** request_id: UUID sinh mỗi lần mở hộp trả — gửi lặp cùng mã chỉ tạo MỘT chứng từ trả. */
+	returnOrder: (invoice_name: string, items: Array<{ row: string; qty: number }>, reason: string, request_id: string) =>
+		call<ReturnResult>("return_order", { invoice_name, items, reason, request_id }, { base: RETURN_API_BASE }),
 	getKitchenOrders: () => call<KitchenOrder[]>("get_kitchen_orders"),
 	/** Hàng chờ phục vụ của thu ngân (đơn "Đã làm" tại quầy, đúng POS Profile). KITCHEN bị chặn ở server. */
 	getServeQueue: () => call<ServeQueueItem[]>("get_serve_queue"),

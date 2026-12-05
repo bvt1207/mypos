@@ -17,7 +17,7 @@ from frappe import _
 from frappe.utils import cint, flt
 
 # Trạng thái kết thúc (Đã hoàn thành + kết thúc có lý do) không giữ thẻ bàn — kitchen_status.py.
-from .kitchen_status import KITCHEN_TERMINAL_STATUSES, is_terminal
+from .kitchen_status import KITCHEN_TERMINAL_STATUSES, SOLD_STATUSES, is_terminal
 
 # Giá trị Select của POS Invoice.payment_status (fixtures/custom_field.json) — dùng chung, không gõ lại chuỗi.
 PAYMENT_UNPAID = "Chưa thanh toán"
@@ -40,6 +40,10 @@ class PosInvoiceHooks:
         Gán trên doc trước khi ghi DB: không thêm lần ghi, hiện trong Version của lần submit.
         """
         if cint(doc.get("is_return")):
+            # Chứng từ trả chỉ submit được trong luồng trả đơn của mypos (order_return.guard_return).
+            from .order_return import guard_return
+
+            guard_return(doc)
             return
         doc.payment_status = PAYMENT_PAID
 
@@ -49,7 +53,11 @@ class PosInvoiceHooks:
         Khi POS Invoice được submit:
         1. Khởi tạo trạng thái pha chế nếu đơn đã Paid.
         2. Giữ Buzzer cho đơn Dine In đã thanh toán.
+        Chứng từ trả (is_return): không làm gì (không pha chế, không thẻ, không ghi đổi điểm, không màn khách) — đơn gốc
+        được cập nhật bởi order_return.refresh_original.
         """
+        if cint(doc.get("is_return")):
+            return
         # custom_kitchen_status là Select không default, lựa chọn đầu "Chưa làm": Frappe tự gán "Chưa làm" cho đơn mới
         # (create_new.get_static_default_value) -> lúc submit giá trị là "" hoặc "Chưa làm", đều là "chưa xử lý".
         if doc.status == "Paid" and (doc.custom_kitchen_status or "") in ("", "Chưa làm"):
@@ -128,7 +136,7 @@ class PosInvoiceHooks:
         """
         if (
             doc.docstatus != 1
-            or doc.status != "Paid"
+            or doc.status not in SOLD_STATUSES
             or doc.order_type != "Dine In"
             or not doc.buzzer
             or not is_terminal(doc.custom_kitchen_status)
@@ -142,7 +150,7 @@ class PosInvoiceHooks:
             filters={
                 "name": ["!=", doc.name],
                 "docstatus": 1,
-                "status": "Paid",
+                "status": ["in", SOLD_STATUSES],
                 "order_type": "Dine In",
                 "buzzer": doc.buzzer,
                 "custom_kitchen_status": ["not in", KITCHEN_TERMINAL_STATUSES],
@@ -171,7 +179,7 @@ class PosInvoiceHooks:
             filters={
                 "name": ["!=", doc.name],
                 "docstatus": 1,
-                "status": "Paid",
+                "status": ["in", SOLD_STATUSES],
                 "order_type": "Dine In",
                 "buzzer": doc.buzzer,
                 "custom_kitchen_status": ["not in", KITCHEN_TERMINAL_STATUSES],
@@ -207,7 +215,14 @@ class PosInvoiceHooks:
         Đơn đã submit bị hủy: payment_status -> "Hủy" (không đụng đơn trả hàng); không còn giữ thẻ, ở MỌI trạng thái
         pha chế (2026-11-23; trước chỉ khi chưa làm).
         """
-        if not cint(doc.get("is_return")) and doc.get("payment_status") != PAYMENT_CANCELLED:
+        if cint(doc.get("is_return")):
+            # Hủy chứng từ trả (chỉ người có quyền Cancel, vd. Administrator): tính lại trạng thái trả của đơn gốc.
+            if doc.get("return_against") and frappe.db.exists("POS Invoice", doc.return_against):
+                from .order_return import refresh_original
+
+                refresh_original(doc.return_against, set_kitchen=False)
+            return
+        if doc.get("payment_status") != PAYMENT_CANCELLED:
             doc.db_set("payment_status", PAYMENT_CANCELLED, update_modified=False)
         if doc.order_type != "Dine In" or not doc.buzzer:
             return
@@ -240,6 +255,10 @@ def validate(doc, method=None):
     # Import trong hàm: pos_api import module này (tránh vòng import).
     from mypos.mypos.api.pos_api import reapply_total_qty_rules, reapply_transaction_discount
 
+    from .order_return import guard_return
+
+    # Chứng từ trả (is_return) chỉ tạo qua luồng trả đơn của mypos (2026-12-05, docs/rules/returns.md §5).
+    guard_return(doc)
     reapply_total_qty_rules(doc)
     # Giảm trên cả hóa đơn (Pricing Rule apply_on Transaction) + điểm đã đổi, sau CTKM theo món (2026-12-05, options.md §10).
     reapply_transaction_discount(doc)
@@ -254,7 +273,7 @@ def get_status_board_orders():
         "POS Invoice",
         filters={
             "docstatus": 1,
-            "status": "Paid",
+            "status": ["in", SOLD_STATUSES],
             "custom_kitchen_status": ["!=", ""],
         },
         fields=[

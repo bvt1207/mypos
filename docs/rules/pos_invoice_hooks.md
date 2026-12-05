@@ -147,3 +147,11 @@ doc_events = {
     },
 }
 ```
+## Trả đơn (0.5.0, `returns.md`)
+
+- Đơn bán đã thu tiền = status `Paid` **hoặc** `Credit Note Issued` (ERPNext đổi sau khi có chứng từ trả, trước khi gộp) — hằng
+  `kitchen_status.SOLD_STATUSES`, dùng ở Pha chế, Orders, hàng chờ thu ngân, TV, chặn đóng ca, nhả thẻ bàn.
+- Trạng thái pha chế kết thúc mới **"Đã trả hàng"** (đơn trả toàn bộ; nằm trong `KITCHEN_TERMINAL_STATUSES` → nhả thẻ, không chặn đóng ca).
+- Hook: `validate` / `before_submit` gọi `order_return.guard_return` (chứng từ trả chỉ qua MYPOS); `on_submit` bỏ qua chứng từ trả (không pha
+  chế, thẻ, đổi điểm, màn khách); `on_cancel` của chứng từ trả → `refresh_original` (tính lại trạng thái trả của đơn gốc).
+- `set_kitchen_status`, `resolve_open_order` khóa dòng (FOR UPDATE) trước khi đọc; "Đã làm" bị từ chối khi đã trả hết món pha chế.

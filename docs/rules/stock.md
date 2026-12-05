@@ -108,3 +108,9 @@ Bán thẳng bằng Sales Invoice (`update_stock = 1`): tồn sổ đúng tức 
 - [Inference] Deadlock với bút toán kho của ERPNext ít khả năng (cùng thứ tự khóa Bin); nếu có, người dùng thấy lỗi và thử lại.
 - [Unverified] Cột `item_code` của `POS Invoice Item` có index (giảm số dòng bị khóa chia sẻ khi chặn bán).
 - Số bundle là ước tính theo định mức; không trừ hao hụt.
+
+## 8. Trả đơn (0.5.0, `returns.md` §7)
+
+Chứng từ trả (POS Invoice `is_return`, số âm, kho = kho dòng gốc) nằm trong "đã bán chưa gộp" như ERPNext → tồn khả dụng tăng lại ngay,
+kể cả nguyên liệu Product Bundle (Packed Item dựng lại theo định mức hiện tại). Không đổi công thức. Sổ kho thật nhập lại khi đóng ca (Sales
+Invoice trả của Merge Log). Đã kiểm chạy thật trên quán thử (2026-12-05).

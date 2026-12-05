@@ -2,6 +2,7 @@ import { createPortal } from "react-dom";
 import { customerLabel } from "../lib/format";
 import { formatOptions } from "../lib/options";
 import type { KitchenOrder, OrderDetail } from "../types";
+import { netItems } from "./ReceiptModal";
 
 /** Một ly = một tem. i chạy 1..n trên toàn đơn. */
 export interface Cup {
@@ -38,7 +39,8 @@ export function buildCups(order: KitchenOrder, detail: OrderDetail | null): Cup[
 	const { per, n } = cupIndexes(order);
 	const cups: Cup[] = [];
 	// order.items chỉ gồm món pha chế -> ghép size với các món pha chế của chi tiết đơn (bỏ món lấy tại quầy).
-	const detailItems = (detail?.items || []).filter((d) => d.send_to_kitchen !== 0);
+	// Số lượng còn lại sau trả hàng (0.5.0): server cũng bỏ dòng đã trả hết khỏi order.items -> chỉ số dòng khớp nhau.
+	const detailItems = netItems(detail?.items || []).filter((d) => d.send_to_kitchen !== 0);
 	order.items.forEach((it, idx) => {
 		const d = detailItems[idx];
 		const size = d && d.item_code === it.item_code ? d.size || "" : "";

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import OrderTypeChip, { ChannelChip, isQrOrder } from "../components/OrderTypeChip";
 import QrModal from "../components/QrModal";
 import ReceiptModal from "../components/ReceiptModal";
+import ReturnModal from "../components/ReturnModal";
 import { api } from "../lib/api";
 import { usePosRefresh } from "../lib/changes";
 import { addDaysIso, autoCancelInfo, customerLabel, formatOrderTime, orderMatches, shortOrderNo, SITE_TZ, todayIso } from "../lib/format";
@@ -68,6 +69,9 @@ export default function Orders() {
 	const [cancelReason, setCancelReason] = useState("");
 	const [cancelNote, setCancelNote] = useState("");
 	const [receipt, setReceipt] = useState<{ order: OrderDetail; forced: boolean } | null>(null);
+	// Trả đơn (0.5.0, chỉ quản lý): hộp chọn món + bộ lọc "Đã trả" ở tab Đã thanh toán.
+	const [returnOpen, setReturnOpen] = useState(false);
+	const [returnedOnly, setReturnedOnly] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState("");
@@ -193,13 +197,11 @@ export default function Orders() {
 		}
 	}, [draftParam, setMode]);
 
-	const list = useMemo(
-		() =>
-			mode === "history"
-				? history
-				: (tab === "draft" ? drafts : paid).filter((o) => orderMatches(o, search)),
-		[mode, history, tab, drafts, paid, search]
-	);
+	const list = useMemo(() => {
+		const rows =
+			mode === "history" ? history : (tab === "draft" ? drafts : paid).filter((o) => orderMatches(o, search));
+		return returnedOnly && (mode === "history" || tab === "paid") ? rows.filter((o) => !!o.custom_return_state) : rows;
+	}, [mode, history, tab, drafts, paid, search, returnedOnly]);
 
 	// Bộ đếm tab: COUNT của server; khi đang tìm thì đếm theo danh sách đã lọc.
 	const draftCount = search
@@ -265,6 +267,23 @@ export default function Orders() {
 			await loadData();
 		});
 
+	// Trả đơn xong: tải lại danh sách + chi tiết, rồi mở phiếu trả hàng để in.
+	const onReturned = (returnName: string) =>
+		run(async () => {
+			setReturnOpen(false);
+			if (!detail) return;
+			const name = detail.name;
+			if (mode === "history") await loadHistory(0);
+			else await loadData();
+			await loadDetail(name);
+			setReceipt({ order: await api.getOrderDetail(returnName), forced: false });
+		});
+
+	const printReturn = (returnName: string) =>
+		run(async () => {
+			setReceipt({ order: await api.getOrderDetail(returnName), forced: false });
+		});
+
 	const isDraft = detail?.docstatus === 0;
 	const waitingQr = detail?.payment_status === "Đang chờ";
 	// Draft kênh khác QR tự hủy sau pos_draft_auto_cancel_minutes (job backend); QR có hạn riêng.
@@ -307,6 +326,16 @@ export default function Orders() {
 						<button type="button" className={`pos-tab ${tab === "paid" ? "is-active" : ""}`} onClick={() => setTab("paid")}>
 							Đã thanh toán <span className="pos-tab__count">{paidCount}</span>
 						</button>
+						{tab === "paid" ? (
+							<button
+								type="button"
+								className={`pos-tab ${returnedOnly ? "is-active" : ""}`}
+								aria-pressed={returnedOnly}
+								onClick={() => setReturnedOnly((v) => !v)}
+							>
+								Đã trả
+							</button>
+						) : null}
 					</div>
 				) : (
 					<div className="pos-orders-filter" role="group" aria-label="Khoảng ngày">
@@ -336,6 +365,14 @@ export default function Orders() {
 								}}
 							/>
 						</label>
+						<button
+							type="button"
+							className={`pos-tab ${returnedOnly ? "is-active" : ""}`}
+							aria-pressed={returnedOnly}
+							onClick={() => setReturnedOnly((v) => !v)}
+						>
+							Đã trả
+						</button>
 						<span className="pos-orders-filter__count">
 							{historyLoading && !historyInfo ? "Đang tải…" : `${historyTotal} đơn`}
 						</span>
@@ -391,6 +428,11 @@ export default function Orders() {
 										{o.payment_status === "Đang chờ" ? <span className="pos-tag pos-tag--warn">Chờ QR</span> : null}
 										{o.custom_kitchen_status ? <span className="pos-status__badge">{o.custom_kitchen_status}</span> : null}
 										{o.status === "Consolidated" ? <span className="pos-tag">Đã đóng ca</span> : null}
+										{o.custom_return_state ? (
+											<span className="pos-tag pos-tag--return" title={`Đã hoàn ${formatMoney(o.custom_returned_amount ?? 0, o.currency)}`}>
+												{o.custom_return_state}
+											</span>
+										) : null}
 										{(() => {
 											const ac = autoCancelOf(o);
 											if (!ac || ac.remaining > AUTO_CANCEL_WARN_MINUTES) return null;
@@ -448,7 +490,11 @@ export default function Orders() {
 										? "Chờ thanh toán"
 										: detail.status === "Consolidated"
 											? "Đã đóng ca"
-											: detail.status || "Đã thanh toán"}
+											: detail.return_state
+												? detail.return_state
+												: detail.status === "Paid"
+													? "Đã thanh toán"
+													: detail.status || "Đã thanh toán"}
 								</span>
 							</div>
 
@@ -459,6 +505,9 @@ export default function Orders() {
 											<span>{it.item_name}</span>
 											{formatOptions(it.options, true) ? (
 												<small className="pos-detail__opts">{formatOptions(it.options, true)}</small>
+											) : null}
+											{(it.returned_qty ?? 0) > 0 ? (
+												<small className="pos-detail__returned">Đã trả {it.returned_qty}</small>
 											) : null}
 										</div>
 										<span>x{it.qty}</span>
@@ -512,6 +561,30 @@ export default function Orders() {
 								<strong>{formatMoney(detail.grand_total, detail.currency)}</strong>
 							</div>
 
+							{detail.returns && detail.returns.length ? (
+								<div className="pos-order-detail__returns">
+									<div className="pos-detail__row pos-detail__row--promo">
+										<span>Đã hoàn tiền mặt</span>
+										<span>−{formatMoney(detail.returned_amount ?? 0, detail.currency)}</span>
+									</div>
+									{detail.returns.map((r) => (
+										<div key={r.name} className="pos-return-entry">
+											<div className="pos-return-entry__top">
+												<span title={r.name}>{shortOrderNo(r.name)}</span>
+												<span>{formatOrderTime(r.at, tz)}</span>
+												<strong>−{formatMoney(r.amount, detail.currency)}</strong>
+												<button type="button" className="pos-btn pos-btn--ghost" disabled={busy} onClick={() => printReturn(r.name)}>
+													In phiếu
+												</button>
+											</div>
+											<div className="pos-return-entry__meta">
+												{r.reason} · {r.by}
+											</div>
+										</div>
+									))}
+								</div>
+							) : null}
+
 							{detail.order_note ? (
 								<div className="pos-order-detail__note">
 									<strong>Ghi chú:</strong> {detail.order_note}
@@ -554,7 +627,15 @@ export default function Orders() {
 										In
 									</button>
 								) : null}
+								{!isDraft && isManager && detail.can_return ? (
+									<button type="button" className="pos-btn pos-btn--danger" disabled={busy} onClick={() => setReturnOpen(true)}>
+										Trả đơn
+									</button>
+								) : null}
 							</div>
+							{!isDraft && isManager && !detail.can_return && detail.return_block_reason ? (
+								<div className="pos-order-detail__auto">Không trả được: {detail.return_block_reason}</div>
+							) : null}
 						</>
 					) : (
 						<div className="pos-empty">Chọn một đơn để xem chi tiết.</div>
@@ -618,6 +699,14 @@ export default function Orders() {
 						</div>
 					</div>
 				</div>
+			) : null}
+
+			{returnOpen && detail ? (
+				<ReturnModal
+					invoiceName={detail.name}
+					onDone={(res) => onReturned(res.return_name)}
+					onClose={() => setReturnOpen(false)}
+				/>
 			) : null}
 
 			<QrModal qr={qr} onClose={() => setQr(null)} />

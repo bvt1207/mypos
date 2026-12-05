@@ -133,3 +133,8 @@ Lỗi bất kỳ được bọc lại thành `"Lỗi xử lý webhook SePay: ...
 
 - Custom Field `POS Invoice.payment_code`, `payment_status`, `transaction_ref`,
   `sepay_payment_log` nằm trong `fixtures/custom_field.json` (filter `dt = POS Invoice` trong `hooks.py`).
+
+## 7. Chứng từ trả (0.5.0)
+
+`_find_invoice_by_code` lọc `is_return = 0` (cả khớp chính xác lẫn dự phòng): chứng từ trả không bao giờ là đích webhook. Chứng từ trả không mang
+`payment_code` / `transaction_ref` của đơn gốc (`order_return.build_return` xóa). Số tiền QR không đổi (`rounded_total or grand_total`).

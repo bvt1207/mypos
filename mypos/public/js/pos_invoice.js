@@ -87,9 +87,18 @@
 		);
 	}
 
+	// Trả hàng chỉ làm ở màn Đơn hàng của MYPOS (nút "Trả đơn", 2026-12-05, docs/rules/returns.md): ẩn "Create > Return"
+	// của ERPNext với MỌI người. Chặn thật ở server (order_return.guard_return); đây chỉ là giao diện.
+	function hideReturnButton(frm) {
+		frm.remove_custom_button(__("Return"), __("Create"));
+	}
+
 	frappe.ui.form.on("POS Invoice", {
 		refresh(frm) {
 			const doc = frm.doc;
+			hideReturnButton(frm);
+			// Script ERPNext có thể thêm nút sau handler này -> gỡ thêm một lần sau khi form vẽ xong.
+			setTimeout(() => hideReturnButton(frm), 0);
 			if (frm.is_new() || doc.is_return || !frappe.user.has_role(MANAGER_ROLES)) return;
 			if (doc.docstatus === 0) {
 				frm.add_custom_button(__("Hủy đơn"), () => cancelDraft(frm));

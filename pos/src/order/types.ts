@@ -121,6 +121,7 @@ export type Stage =
 	| "done"
 	| "closed"
 	| "failed"
+	| "refunded"
 	| "review"
 	| "processing";
 

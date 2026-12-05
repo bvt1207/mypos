@@ -84,3 +84,9 @@ Danh sách Desk dưới Manager (chạy thật): `/app/gl-entry`, `/app/sales-in
 - Quyền: roles trong file JSON (POS MANAGER, System Manager); ref_doctype POS Opening Entry (+Report trong PERMS). Không phải System Manager: chỉ POS
   Profile đọc được theo User Permission; lọc Branch / POS Profile ngoài quyền → lỗi quyền. Truy vấn qb có tham số.
 - Kiểm: `mypos.selfcheck.pos_shift_report_check.check_pos_shift_report`.
+
+## 6. Trả đơn trong POS Shift Report (0.5.0)
+
+Cột **Returns** (số chứng từ trả của ca) và **Returns Amount** (tổng âm); Number of Invoices và biểu đồ theo giờ chỉ đếm hóa đơn bán; Total Amount
+và Cash là số ròng sau trả (Cash = dòng thanh toán Cash, gồm dòng âm của chứng từ trả); Average = doanh số bán / số hóa đơn bán. Chứng từ trả do
+thu ngân của ca sở hữu (`returns.md` §4) nên được gắn đúng ca, kể cả ca đang mở. Ô tóm tắt thêm "Returns" (7 ô).

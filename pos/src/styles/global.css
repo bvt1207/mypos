@@ -178,6 +178,136 @@ body {
 	color: var(--pos-warning);
 }
 
+/* Trả hàng (0.5.0, docs/rules/returns.md) */
+.pos-tag--return {
+	background: var(--pos-error-soft);
+	color: var(--pos-error);
+}
+
+.pos-muted {
+	color: var(--pos-text-muted);
+	font-size: 13px;
+}
+
+.pos-detail__returned {
+	display: block;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--pos-error);
+}
+
+.pos-order-detail__returns {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px 0;
+	border-top: 1px dashed var(--pos-border);
+}
+
+.pos-return-entry {
+	padding: 6px 10px;
+	border-radius: var(--pos-radius);
+	background: var(--pos-surface-alt);
+}
+
+.pos-return-entry__top {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 13px;
+}
+
+.pos-return-entry__top strong {
+	margin-left: auto;
+	color: var(--pos-error);
+}
+
+.pos-return-entry__top .pos-btn {
+	min-height: 32px;
+	padding: 0 10px;
+}
+
+.pos-return-entry__meta {
+	font-size: 12px;
+	color: var(--pos-text-muted);
+}
+
+.pos-modal--return {
+	width: min(560px, 100%);
+	max-height: calc(100vh - 32px);
+	overflow-y: auto;
+}
+
+.pos-return__lines {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.pos-return__line {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 10px;
+	border: 1px solid var(--pos-border);
+	border-radius: var(--pos-radius);
+}
+
+.pos-return__line.is-locked {
+	opacity: 0.55;
+}
+
+.pos-return__info {
+	flex: 1;
+	min-width: 0;
+}
+
+.pos-return__name {
+	font-weight: 600;
+}
+
+.pos-return__opts,
+.pos-return__meta {
+	font-size: 12px;
+	color: var(--pos-text-muted);
+}
+
+.pos-return__lock {
+	color: var(--pos-error);
+	font-weight: 600;
+}
+
+.pos-return__qty {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-variant-numeric: tabular-nums;
+}
+
+.pos-return__qty .pos-btn {
+	min-width: 44px;
+	padding: 0;
+}
+
+.pos-return__reason {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.pos-return__refund {
+	padding: 10px 12px;
+	border-radius: var(--pos-radius);
+	background: var(--pos-error-soft);
+	color: var(--pos-error);
+	font-size: 16px;
+}
+
 /* Chip loại đơn (OrderTypeChip) */
 .pos-tag--takeaway,
 .pos-tag--dinein,

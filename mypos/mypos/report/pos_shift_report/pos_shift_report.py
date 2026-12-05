@@ -193,7 +193,11 @@ def compute(filters):
 	for s in shifts:
 		invs = [info[n] for n in inv_by_shift[s.opening] if n in info]
 		count = sum(1 for i in invs if not cint(i.is_return))
-		total = sum(flt(i.grand_total) for i in invs)
+		# Chứng từ trả (2026-12-05): đếm + số tiền riêng (âm); Total / Cash là số ròng sau trả; Average theo hóa đơn bán.
+		returns = sum(1 for i in invs if cint(i.is_return))
+		returns_amount = sum(flt(i.grand_total) for i in invs if cint(i.is_return))
+		sales = sum(flt(i.grand_total) for i in invs if not cint(i.is_return))
+		total = sales + returns_amount
 		cash = sum(pay[i.name]["cash"] - flt(i.change_amount) for i in invs)
 		bank = sum(pay[i.name]["bank"] for i in invs)
 		for i in invs:
@@ -205,8 +209,9 @@ def compute(filters):
 			"opening": s.opening, "closing": s.closing, "pos_profile": s.pos_profile, "branch": s.branch,
 			"cashier": s.user, "cashier_name": names.get(s.user), "start": s.start,
 			"end": str(s.end) if s.end else _("Open"), "duration": f"{minutes // 60}h {minutes % 60:02d}m",
-			"invoices": count, "cancelled": _cancelled_count(s), "total": total, "cash": cash, "bank": bank,
-			"average": (total / count) if count else 0,
+			"invoices": count, "cancelled": _cancelled_count(s), "returns": returns, "returns_amount": returns_amount,
+			"sales": sales, "total": total, "cash": cash, "bank": bank,
+			"average": (sales / count) if count else 0,
 		})
 	return rows, hourly_count, hourly_revenue
 
@@ -224,6 +229,8 @@ def get_columns():
 		{"label": _("Duration"), "fieldname": "duration", "fieldtype": "Data", "width": 90},
 		{"label": _("Number of Invoices"), "fieldname": "invoices", "fieldtype": "Int", "width": 110},
 		{"label": _("Cancelled Invoices"), "fieldname": "cancelled", "fieldtype": "Int", "width": 110},
+		{"label": _("Returns"), "fieldname": "returns", "fieldtype": "Int", "width": 90},
+		{"label": _("Returns Amount"), "fieldname": "returns_amount", "fieldtype": "Currency", "width": 130},
 		{"label": _("Total Amount (Grand Total)"), "fieldname": "total", "fieldtype": "Currency", "width": 140},
 		{"label": _("Cash (net of change)"), "fieldname": "cash", "fieldtype": "Currency", "width": 130},
 		{"label": _("Bank / QR"), "fieldname": "bank", "fieldtype": "Currency", "width": 130},
@@ -238,13 +245,14 @@ def group_rows(rows, group_by):
 	for r in rows:
 		k = r["start"].date() if key == "day" else r.get(key)
 		g = acc.setdefault(k, {"group": k, "cashier_name": r.get("cashier_name") if key == "cashier" else None,
-			"shifts": 0, "invoices": 0, "cancelled": 0, "total": 0.0, "cash": 0.0, "bank": 0.0})
+			"shifts": 0, "invoices": 0, "cancelled": 0, "returns": 0, "returns_amount": 0.0, "sales": 0.0, "total": 0.0,
+			"cash": 0.0, "bank": 0.0})
 		g["shifts"] += 1
-		for f in ("invoices", "cancelled", "total", "cash", "bank"):
+		for f in ("invoices", "cancelled", "returns", "returns_amount", "sales", "total", "cash", "bank"):
 			g[f] += r[f]
 	out = sorted(acc.values(), key=lambda g: str(g["group"] or ""))
 	for g in out:
-		g["average"] = (g["total"] / g["invoices"]) if g["invoices"] else 0
+		g["average"] = (g["sales"] / g["invoices"]) if g["invoices"] else 0
 	return out
 
 
@@ -257,6 +265,8 @@ def get_group_columns(group_by):
 		{"label": _("Shifts"), "fieldname": "shifts", "fieldtype": "Int", "width": 80},
 		{"label": _("Number of Invoices"), "fieldname": "invoices", "fieldtype": "Int", "width": 110},
 		{"label": _("Cancelled Invoices"), "fieldname": "cancelled", "fieldtype": "Int", "width": 110},
+		{"label": _("Returns"), "fieldname": "returns", "fieldtype": "Int", "width": 90},
+		{"label": _("Returns Amount"), "fieldname": "returns_amount", "fieldtype": "Currency", "width": 130},
 		{"label": _("Total Amount (Grand Total)"), "fieldname": "total", "fieldtype": "Currency", "width": 140},
 		{"label": _("Cash (net of change)"), "fieldname": "cash", "fieldtype": "Currency", "width": 130},
 		{"label": _("Bank / QR"), "fieldname": "bank", "fieldtype": "Currency", "width": 130},
@@ -307,13 +317,17 @@ def execute(filters=None):
 	}
 	n_inv = sum(r["invoices"] for r in rows)
 	total = sum(r["total"] for r in rows)
+	sales = sum(r["sales"] for r in rows)
+	n_ret = sum(r["returns"] for r in rows)
+	ret_amount = sum(r["returns_amount"] for r in rows)
 	peak = max(range(24), key=lambda h: hourly_count[h]) if any(hourly_count) else None
 	peak_rev = max(range(24), key=lambda h: hourly_revenue[h]) if any(hourly_revenue) else None
 	summary = [
 		{"label": _("Shifts"), "value": len(rows), "datatype": "Int"},
 		{"label": _("Invoices"), "value": n_inv, "datatype": "Int"},
+		{"label": _("Returns"), "value": f"{n_ret} / {frappe.format_value(ret_amount, {'fieldtype': 'Currency'})}", "datatype": "Data"},
 		{"label": _("Total Amount"), "value": total, "datatype": "Currency"},
-		{"label": _("Average Invoice Value"), "value": (total / n_inv) if n_inv else 0, "datatype": "Currency"},
+		{"label": _("Average Invoice Value"), "value": (sales / n_inv) if n_inv else 0, "datatype": "Currency"},
 		{"label": _("Peak Hour (Invoices)"), "value": f"{peak:02d}:00 – {hourly_count[peak]}" if peak is not None else "—",
 			"datatype": "Data"},
 		{"label": _("Peak Hour (Revenue)"), "value": f"{peak_rev:02d}:00" if peak_rev is not None else "—", "datatype": "Data"},

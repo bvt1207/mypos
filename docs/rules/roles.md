@@ -276,3 +276,11 @@ API hiện dùng `frappe.get_all` / `ignore_permissions=True` nên role chưa ch
 | `order_status_api.*` (màn theo dõi đơn `/pos/status`) | **ĐÃ LÀM** (2026-11-27, test Pass `c4ee619`): `_require_pos_role` (KITCHEN, CASHIER, MANAGER); Cashier / Kitchen chỉ profile mình thuộc (`require_membership`), quản lý chọn profile; chỉ đọc, dữ liệu rút gọn (`order_status.md`) |
 
 `get_pos_config` được gọi lúc tải mọi màn /pos kể cả Kitchen, nên phải cho KITCHEN.
+
+## 9. Trả đơn (0.5.0, `returns.md`)
+
+- `return_api.*` (`get_return_options`, `preview_return`, `return_order`): CHỈ quản lý (`_pos_roles().manager`: POS MANAGER / System Manager /
+  Administrator); đơn phải thuộc POS Profile của người gọi. Thu ngân / pha chế → PermissionError. Không thêm quyền DocType (chứng từ trả tạo bằng
+  `ignore_permissions` dưới user thu ngân của ca, sau khi kiểm quyền ở API).
+- Chứng từ trả POS Invoice ngoài MYPOS bị chặn cho MỌI role (guard ở validate). Hiện trạng chưa đổi (ghi nhận 2026-12-05): CASHIER / MANAGER có
+  create + submit Sales Invoice (`PERMS`); không role MYPOS nào có Cancel POS Invoice.

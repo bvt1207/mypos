@@ -3,6 +3,38 @@
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); số phiên bản theo [SemVer](https://semver.org/lang/vi/)
 (trước 1.0.0: tăng số giữa khi có thay đổi phá vỡ tương thích).
 
+## [0.5.0] — 2026-12-05
+
+Luồng **trả đơn** ở màn Đơn hàng (/pos). Có **thay đổi hành vi** (chặn tạo chứng từ trả ngoài MYPOS) — đọc "Nâng cấp".
+
+### Added
+- Nút **"Trả đơn"** (chỉ quản lý: POS MANAGER / System Manager / Administrator) ở chi tiết đơn đã thanh toán: chọn dòng + số lượng, lý do bắt
+  buộc, hiện "Hoàn tiền mặt X" do server tính, sinh POS Invoice trả chuẩn ERPNext (`is_return`, `return_against`, số âm), hoàn tồn kho (cả
+  Product Bundle), trả nhiều lần không vượt số đã mua. Chỉ đơn của ca đang mở, chưa gộp; hoàn **chỉ tiền mặt** (Cash của POS Profile) kể cả
+  đơn gốc trả QR. Dòng không pha chế luôn trả được; dòng pha chế chỉ khi "Chưa làm" / "Không thực hiện được". Đơn có hàng tặng / đổi điểm chỉ trả
+  toàn bộ; giảm hóa đơn phân bổ theo tỷ lệ (lần trả cuối = đã thu − đã hoàn). Chống bấm lặp (request_id), khóa dòng chống tranh chấp với pha chế.
+- Đơn gốc: trạng thái "Đã trả một phần / Đã trả toàn bộ", số tiền đã hoàn, danh sách chứng từ trả (lý do, người, giờ, in phiếu); tag + bộ lọc
+  "Đã trả" ở danh sách; **PHIẾU TRẢ HÀNG** in được.
+- Custom Field POS Invoice: `custom_return_state`, `custom_returned_amount`, `custom_return_reason`, `custom_return_by`, `custom_return_at`,
+  `custom_return_request_id`; trạng thái pha chế mới **"Đã trả hàng"**.
+- POS Shift Report: cột **Returns** + **Returns Amount**, ô tóm tắt Returns.
+- Selfcheck `return_order_check` (R1–R18) → 36 test.
+
+### Changed
+- **Chứng từ trả POS Invoice chỉ tạo được qua MYPOS**: Desk "Create > Return" bị gỡ; REST / `make_sales_return` + insert / import bị chặn ở
+  validate cho MỌI người (kể cả System Manager).
+- Đơn đã trả một phần (status ERPNext "Credit Note Issued") vẫn hiện ở Đơn hàng / Pha chế / TV / hàng chờ thu ngân / chặn đóng ca như đơn Paid,
+  với số lượng còn lại.
+- POS Shift Report: Total Amount và Cash là số ròng sau trả; Average Invoice Value = doanh số bán / số hóa đơn bán.
+- `set_kitchen_status`, `resolve_open_order` khóa dòng đơn (FOR UPDATE) trước khi đọc.
+- Webhook SePay bỏ qua chứng từ trả khi tìm đơn theo mã thanh toán.
+
+### Upgrade
+- `bench --site <site> migrate` (Custom Field mới, lựa chọn "Đã trả hàng"), `bench --site <site> clear-cache`, `cd apps/mypos/pos && npm run build`,
+  `bench build --app mypos`, `bench restart`.
+- POS Profile phải có Mode of Payment loại **Cash** trong bảng Payments để trả đơn.
+- Quy trình trả hàng trên Desk (Create > Return) không còn dùng được: trả tại màn Đơn hàng; đơn đã đóng ca xử lý ngoài MYPOS (kế toán).
+
 ## [0.4.0] — 2026-12-04
 
 Báo cáo cho quản lý theo chi nhánh (card Reports, POS Shift Report), siết quyền của Manager, sửa tên hàng tặng. Có **thay đổi hành vi về quyền** —

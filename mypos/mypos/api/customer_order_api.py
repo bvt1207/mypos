@@ -77,6 +77,7 @@ STAGE_LABELS = {
 	"done": "Đã hoàn thành",
 	"closed": "Đã đóng đơn",  # Khách không nhận (trung tính)
 	"failed": "Không thực hiện được",
+	"refunded": "Đã hoàn tiền",  # đã trả toàn bộ tại quầy (2026-12-05, docs/rules/returns.md)
 	"processing": "Đang xử lý",  # trạng thái lạ: nhãn an toàn
 }
 KITCHEN_STAGE = {
@@ -85,6 +86,7 @@ KITCHEN_STAGE = {
 	"Đã hoàn thành": "done",
 	"Khách không nhận": "closed",
 	"Không thực hiện được": "failed",
+	"Đã trả hàng": "refunded",
 }
 STAGE_FALLBACK = "processing"
 # Thông điệp nổi bật ({invoice} = mã đơn khách đang thấy). Branch có brand_phone -> bản có liên hệ
@@ -456,7 +458,7 @@ def _expires_in(creation):
 
 _ORDER_FIELDS = [
 	"name", "order_type", "docstatus", "status", "custom_kitchen_status", "payment_code",
-	"grand_total", "rounded_total", "currency", "creation", "order_note",
+	"grand_total", "rounded_total", "currency", "creation", "order_note", "custom_returned_amount",
 ]
 
 
@@ -508,14 +510,22 @@ def _orders_payload(s, rows, groups=None):
 
 	if not rows:
 		return []
+	from ..doctype.pos_invoice_hooks.order_return import net_items
+
 	names = [r.name for r in rows]
+	# Món đã trả tại quầy (2026-12-05) không hiện; số lượng = còn lại. Thành tiền dòng theo tỷ lệ số còn lại.
 	lines = frappe.get_all(
 		"POS Invoice Item",
 		filters={"parent": ["in", names], "parenttype": "POS Invoice"},
-		fields=["parent", "idx", "item_code", "item_name", "qty", "amount", "options", "sugar_level", "ice_level",
+		fields=["parent", "name", "idx", "item_code", "item_name", "qty", "amount", "options", "sugar_level", "ice_level",
 			"is_free_item"],
 		order_by="parent asc, idx asc",
 	)
+	sold_qty = {ln.name: flt(ln.qty) for ln in lines}
+	lines = net_items(names, lines)
+	for ln in lines:
+		if sold_qty.get(ln.name) and flt(ln.qty) != sold_qty[ln.name]:
+			ln.amount = flt(ln.amount) * flt(ln.qty) / sold_qty[ln.name]
 	sizes = P._size_labels([ln.item_code for ln in lines])
 	# Hàng tặng: "<tên món gốc> · <size>", size đã nằm trong tên (P._gift_names). Không trả item_code cho khách.
 	gift_names = P._gift_names([ln.item_code for ln in lines if cint(ln.is_free_item)])
@@ -550,7 +560,8 @@ def _orders_payload(s, rows, groups=None):
 				# Không trả giá trị nội bộ (trạng thái pha chế thô); khóa giữ để tương thích, luôn rỗng.
 				"kitchen_status": "",
 				"customer_name": s.display_name,
-				"amount": flt(r.rounded_total or r.grand_total),
+				# Số khách đã trả trừ phần đã hoàn tại quầy.
+				"amount": flt(r.rounded_total or r.grand_total) - flt(r.get("custom_returned_amount")),
 				"currency": r.currency,
 				"creation": str(r.creation),
 				"expires_at": str(_expires_at(r.creation)) if r.docstatus == 0 else None,

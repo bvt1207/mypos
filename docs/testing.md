@@ -50,10 +50,12 @@ Quy ước mỗi script:
 | | `pos_shift_report_check.check_pos_shift_report` (0.4.0: POS Shift Report — 2 chi nhánh thử, ca đóng thật + ca mở, hóa đơn nhiều giờ, đơn hủy; số ca / hóa đơn / tiền, biểu đồ theo giờ, lọc, Group By (tổng nhóm = tổng ca), quyền Manager A / B / Cashier / Kitchen, User chỉ Select + ô Cashier theo chi nhánh) | 2 quán thử + ca + phiếu đóng ca tạm |
 | | `transaction_discount_check.check_transaction_discount` (2026-12-05: luật giảm trên cả hóa đơn 149k / 150k / 200k, hàng tặng, CTKM theo món, tổng khớp preview / nháp / QR / webhook / tiền mặt, luật tắt / hết hạn, /order, đổi điểm + luật nhiều số điểm, 2 luật) | Quán thử + Loyalty Program tạm |
 | | `gift_name_check.check_gift_names` (dòng hàng tặng hiện tên món / "<món gốc> · <size>", tặng đúng biến thể đã mua; preview /pos + /order, màn khách, đơn nháp, chi tiết đơn, Pha chế) | Quán thử + biến thể tạm |
+| | `return_order_check.check_return_order` (0.5.0: trả đơn R1–R18 — món không pha chế / pha chế Chưa làm / Đã làm / hỗn hợp / Không thực hiện được, trả một phần nhiều lần 90k = 30k + 60k, hoàn Cash kể cả gốc QR, tồn khả dụng + bundle, chặn Desk / REST / ngữ cảnh khác, thu ngân / pha chế bị chặn, ca, tranh chấp tuần tự, request_id lặp, hàng tặng / giảm hóa đơn 3,33% / đổi điểm, chi nhánh, đóng ca rollback: tiền mặt kỳ vọng + credit note + sổ kho) | 2 quán thử + tồn tạm + user / Loyalty Program tạm |
 | Công cụ | `test_shop.zz_test_shop` (dựng / dọn / liệt kê quán thử), `check_everything.check_everything` (chạy gộp) | — |
 
-Tổng: 1 điều kiện nền + 3 chỉ đọc + 4 ghi không cần quán + 27 ghi quán thử = 35 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
-`remove_api_key_patch_check`; 0.3.0: thêm 6 test tồn kho / Gửi pha chế; 0.3.1: `desktop_icon_check` → `dock_check`; 2026-12-04: thêm `gift_name_check`; 0.4.0: thêm `report_access_check`, `pos_shift_report_check`).
+Tổng: 1 điều kiện nền + 3 chỉ đọc + 4 ghi không cần quán + 28 ghi quán thử = 36 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
+`remove_api_key_patch_check`; 0.3.0: thêm 6 test tồn kho / Gửi pha chế; 0.3.1: `desktop_icon_check` → `dock_check`; 2026-12-04: thêm `gift_name_check`; 0.4.0: thêm `report_access_check`, `pos_shift_report_check`;
+0.5.0: thêm `return_order_check`, `pos_shift_report_check` kiểm thêm cột Returns).
 
 Tồn tạm (`stock_fixture.zz_stock_fixture`): món `ZZTEST-*-<mã>` quản lý tồn + Bin ở kho của POS Profile thử, ghi thẳng `Bin.actual_qty`
 (KHÔNG tạo Stock Entry / sổ kho / bút toán), Product Bundle tạm; dọn Bin + Product Bundle trước khi dọn quán thử. `zz_test_shop("list")`

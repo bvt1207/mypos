@@ -32,7 +32,7 @@ ORDER_TYPES = ("Take Away", "Dine In")
 ORDER_CHANNEL = "POS"
 LEVELS = (50, 70, 100)
 # Trạng thái pha chế: MỘT nơi ở doctype/pos_invoice_hooks/kitchen_status.py (bước tiến + trạng thái kết thúc).
-from ..doctype.pos_invoice_hooks.kitchen_status import KITCHEN_FLOW, KITCHEN_TERMINAL_STATUSES  # noqa: E402
+from ..doctype.pos_invoice_hooks.kitchen_status import KITCHEN_FLOW, KITCHEN_TERMINAL_STATUSES, SOLD_STATUSES  # noqa: E402
 # Tồn khả dụng + chặn bán vượt tồn (2026-11-29, docs/rules/stock.md).
 from ..doctype.pos_invoice_hooks.stock_availability import cached_snapshot, check_invoice_stock  # noqa: E402
 # Tên Item Attribute dùng làm size (khớp mypos_menu.py).
@@ -1441,7 +1441,7 @@ def reapply_total_qty_rules(doc):
 # -> đơn thuộc ca hiện tại = cùng POS Profile + Timestamp >= period_start_date của ca Open.
 ORDERS_MAX_LIMIT = 200
 HISTORY_MAX_DAYS = 31
-HISTORY_STATUSES = ("Paid", "Consolidated")
+HISTORY_STATUSES = ("Paid", "Credit Note Issued", "Consolidated")
 ORDER_SCOPES = ("shift", "history")
 ORDER_LIST_FIELDS = (
 	"name",
@@ -1460,6 +1460,9 @@ ORDER_LIST_FIELDS = (
 	"buzzer",
 	"creation",
 	"pos_profile",
+	# Trả hàng (2026-12-05, docs/rules/returns.md): "" / Đã trả một phần / Đã trả toàn bộ + tổng tiền đã hoàn.
+	"custom_return_state",
+	"custom_returned_amount",
 )
 
 
@@ -1523,7 +1526,8 @@ def _order_conditions(invoice, profile_name, scope, status, shift, from_date=Non
 			return None
 		cond &= fn.Timestamp(invoice.posting_date, invoice.posting_time) >= shift.period_start_date
 		draft = invoice.docstatus == 0
-		paid = (invoice.docstatus == 1) & (invoice.status == "Paid")
+		# Đã thanh toán = Paid, hoặc Credit Note Issued (đã trả một phần / toàn bộ, chưa gộp).
+		paid = (invoice.docstatus == 1) & invoice.status.isin(SOLD_STATUSES)
 		if status == "draft":
 			cond &= draft
 		elif status == "paid":
@@ -1696,11 +1700,17 @@ def get_order_detail(invoice_name):
 
 	from ..doctype.mypos_option_group.option_resolver import read_line_options
 
+	from ..doctype.pos_invoice_hooks import order_return as R
+
 	invoice = frappe.get_doc("POS Invoice", invoice_name)
 	sizes = _size_labels([row.item_code for row in invoice.items])
+	returned = R.returned_qty_map([invoice.name]) if not cint(invoice.get("is_return")) else {}
 
 	items = [
 		{
+			"row": row.name,
+			# Số lượng đã trả của dòng (chứng từ trả đã submit, 2026-12-05); qty giữ số đã bán.
+			"returned_qty": flt(returned.get(row.name)),
 			"item_code": row.item_code,
 			"item_name": row.item_name,
 			"qty": flt(row.qty),
@@ -1730,11 +1740,39 @@ def get_order_detail(invoice_name):
 		for row in invoice.payments
 	]
 
+	# Trả hàng (2026-12-05): các chứng từ trả + khả năng trả (chỉ tính cho quản lý; nút "Trả đơn" chỉ hiện cho quản lý).
+	returns = [
+		{
+			"name": r.name,
+			"amount": -flt(r.rounded_total or r.grand_total),
+			"reason": r.custom_return_reason or "",
+			"by": r.custom_return_by or "",
+			"at": str(r.custom_return_at or r.creation),
+		}
+		for r in (R.returns_of(invoice.name) if not cint(invoice.get("is_return")) else [])
+	]
+	can_return, return_block_reason = False, ""
+	if _pos_roles()["manager"] and invoice.docstatus == 1 and not cint(invoice.get("is_return")):
+		info = R.analyze(invoice)
+		can_return = info["mode"] != R.MODE_BLOCKED
+		return_block_reason = "" if can_return else info["reason"]
+
 	return {
 		"name": invoice.name,
 		"customer": invoice.customer,
 		"customer_name": invoice.customer_name or invoice.customer,
 		"is_walk_in": is_walk_in(invoice.pos_profile, invoice.customer),
+		"is_return": cint(invoice.get("is_return")),
+		"return_against": invoice.get("return_against") or "",
+		# Chỉ có ở chứng từ trả (in phiếu trả hàng).
+		"return_reason": invoice.get("custom_return_reason") or "",
+		"return_by": invoice.get("custom_return_by") or "",
+		"return_at": str(invoice.get("custom_return_at") or ""),
+		"return_state": invoice.get("custom_return_state") or "",
+		"returned_amount": flt(invoice.get("custom_returned_amount")),
+		"returns": returns,
+		"can_return": can_return,
+		"return_block_reason": return_block_reason,
 		"order_type": invoice.order_type,
 		"order_channel": invoice.order_channel,
 		"status": invoice.status,
@@ -1904,7 +1942,7 @@ def get_serve_queue():
 		filters={
 			"pos_profile": profile_name,
 			"docstatus": 1,
-			"status": "Paid",
+			"status": ["in", SOLD_STATUSES],
 			"is_return": 0,
 			"custom_kitchen_status": KS_PREPARED,
 			"order_channel": ["!=", "QR"],
@@ -1916,14 +1954,17 @@ def get_serve_queue():
 	if not rows:
 		return []
 
+	from ..doctype.pos_invoice_hooks.order_return import net_items
+
 	names = [r.name for r in rows]
 	items = {}
-	for it in frappe.get_all(
+	# Số lượng còn lại sau trả hàng (net_items bỏ dòng đã trả hết).
+	for it in net_items(names, frappe.get_all(
 		"POS Invoice Item",
 		filters={"parent": ["in", names], "parenttype": "POS Invoice"},
-		fields=["parent", "item_name", "qty"],
+		fields=["parent", "name", "item_name", "qty"],
 		order_by="parent asc, idx asc",
-	):
+	)):
 		items.setdefault(it.parent, []).append(it)
 
 	buzzers = {r.buzzer for r in rows if r.buzzer}
@@ -1992,7 +2033,7 @@ def get_kitchen_orders(status=None, limit=100):
 
 	fields = ["name", "customer", "customer_name", "order_type", "order_channel",
 		"custom_kitchen_status", "buzzer", "order_note", "creation", "modified", "pos_profile"]
-	base = {"docstatus": 1, "status": "Paid", "pos_profile": profile_name}
+	base = {"docstatus": 1, "status": ["in", SOLD_STATUSES], "pos_profile": profile_name}
 	cap = min(int(limit), 200)
 
 	orders = []
@@ -2017,15 +2058,18 @@ def get_kitchen_orders(status=None, limit=100):
 		return []
 	orders.sort(key=lambda o: o.creation)
 
+	from ..doctype.pos_invoice_hooks.order_return import net_items
+
 	names = [o.name for o in orders]
-	rows = frappe.get_all(
+	# Món đã trả (đơn trả một phần, 2026-12-05) không còn hiện / không được làm: số lượng còn lại, bỏ dòng đã trả hết.
+	rows = net_items(names, frappe.get_all(
 		"POS Invoice Item",
 		filters={"parent": ["in", names], "parenttype": "POS Invoice"},
-		fields=["parent", "idx", "item_code", "item_name", "qty",
+		fields=["parent", "name", "idx", "item_code", "item_name", "qty",
 			"sugar_level", "ice_level", "options", "is_free_item"]
 		+ (["custom_send_to_kitchen"] if frappe.get_meta("POS Invoice Item").has_field("custom_send_to_kitchen") else []),
 		order_by="parent asc, idx asc",
-	)
+	))
 	from ..doctype.mypos_option_group.option_resolver import read_line_options
 
 	by_parent = {}
@@ -2064,8 +2108,12 @@ def set_kitchen_status(invoice_name, status):
 	if status not in KITCHEN_FLOW:
 		frappe.throw(_("Trạng thái không hợp lệ."))
 
+	from ..doctype.pos_invoice_hooks import order_return as R
+
+	# Khóa dòng đơn trước khi đọc (2026-12-05): không chạy chồng với trả đơn (return_api), bên nào khóa trước thắng.
+	R.lock_invoice(invoice_name)
 	invoice = frappe.get_doc("POS Invoice", invoice_name)
-	if invoice.docstatus != 1 or invoice.status != "Paid":
+	if invoice.docstatus != 1 or cint(invoice.get("is_return")) or invoice.status not in SOLD_STATUSES:
 		frappe.throw(_("Đơn {0} chưa thanh toán.").format(invoice_name))
 
 	current = invoice.custom_kitchen_status or "Chưa làm"
@@ -2081,6 +2129,8 @@ def set_kitchen_status(invoice_name, status):
 			_("Vai trò của bạn không được chuyển đơn từ '{0}' sang '{1}'.").format(current, status),
 			frappe.PermissionError,
 		)
+	if status == KITCHEN_FLOW[1] and not R.kitchen_lines_left(invoice):
+		frappe.throw(_("Đơn {0} đã trả các món pha chế, không pha chế nữa.").format(invoice_name))
 
 	invoice.custom_kitchen_status = status
 	# Người/giờ từng bước (2026-11-20).
@@ -2130,8 +2180,11 @@ def _resolve_open_order(invoice_name, outcome, reason=None, note=None):
 
 	if outcome not in KS.RESOLVE_OUTCOMES:
 		frappe.throw(_("Kết quả không hợp lệ. Chọn: {0}.").format(", ".join(KS.RESOLVE_OUTCOMES)))
+	from ..doctype.pos_invoice_hooks.order_return import lock_invoice
+
+	lock_invoice(invoice_name)  # không chạy chồng với trả đơn (2026-12-05)
 	invoice = frappe.get_doc("POS Invoice", invoice_name)
-	if invoice.docstatus != 1 or cint(invoice.get("is_return")) or invoice.status not in ("Paid", "Consolidated"):
+	if invoice.docstatus != 1 or cint(invoice.get("is_return")) or invoice.status not in (*SOLD_STATUSES, "Consolidated"):
 		frappe.throw(_("Đơn {0} chưa thanh toán hoặc không phải đơn bán.").format(invoice_name))
 	current = invoice.custom_kitchen_status or KS.KS_TODO
 	if current not in KS.KITCHEN_BLOCK_STATUSES:

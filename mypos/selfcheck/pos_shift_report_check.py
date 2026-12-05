@@ -6,7 +6,8 @@ def check_pos_shift_report():
 	Dữ liệu: quán thử A, B (test_shop, không mở ca sẵn).
 	  A1 = ca ĐÃ ĐÓNG của Administrator: mở hôm qua 07:00, 3 hóa đơn tiền mặt (posting hôm qua 08:15 / 12:30 / 19:45), đóng ca thật bằng
 	       POS Closing Entry (ERPNext gộp thành Sales Invoice).
-	  A2 = ca ĐANG MỞ của Administrator: 1 hóa đơn tiền mặt, 1 hóa đơn chuyển khoản (mode Bank của quán), 1 đơn nháp bị hủy.
+	  A2 = ca ĐANG MỞ của Administrator: 1 hóa đơn tiền mặt, 1 hóa đơn chuyển khoản (mode Bank của quán), 1 đơn nháp bị hủy,
+	       1 hóa đơn tiền mặt bị trả toàn bộ (0.5.0: cột Returns / Returns Amount, Total / Cash ròng).
 	  B  = ca ĐANG MỞ của thu ngân tạm: 2 hóa đơn tiền mặt.
 	  User tạm: Manager A, Manager B (POS MANAGER + User Permission Branch + POS Profile như seed), System Manager, thu ngân B, Kitchen.
 	S1 System Manager lọc Branch A: đúng 2 ca; A1 đóng (có Closing, End khác "Open"), 3 hóa đơn, tổng / Cash đúng, Bank 0;
@@ -148,6 +149,13 @@ def check_pos_shift_report():
 		a2 = opening(A["pos_profile"], "Administrator", now_datetime(), A["mop_cash"])
 		a2_cash = sell(A, "Administrator", "cash")
 		a2_bank = sell(A, "Administrator", "bank")
+		# 0.5.0: 1 hóa đơn tiền mặt bị trả toàn bộ (chứng từ trả tiền mặt âm) -> Returns 1, Total / Cash ròng.
+		a2_ret = sell(A, "Administrator", "cash")
+		from mypos.mypos.api.return_api import create_return
+
+		row = frappe.get_all("POS Invoice Item", filters={"parent": a2_ret}, pluck="name")[0]
+		create_return(a2_ret, [{"row": row, "qty": 1}], "ZZTEST trả hàng", frappe.generate_hash(length=20), "Administrator")
+		frappe.db.commit()
 		draft = as_user("Administrator", lambda: P.create_draft_order([{"item_code": A["item"], "qty": 1, "options": []}], "Take Away",
 			customer_name=A["walk_in"], mode_of_payment=A["mop_cash"], branch_name=A["branch"], price_list=A["price_list"]))["invoice_name"]
 		P.cancel_draft_order(draft, reason="Đặt nhầm")
@@ -186,10 +194,14 @@ def check_pos_shift_report():
 			and flt(r1.get("bank")) == 0, f"S1 A1: 3 hóa đơn, tổng = Cash = {gt(a1_inv):,.0f}, Bank 0",
 			f"{r1.get('invoices')} / {r1.get('total')} / {r1.get('cash')} / {r1.get('bank')}")
 		ok(not r2.get("closing") and r2.get("end") == "Open", "S1 A2 đang mở: End Time = Open", str(r2.get("end")))
-		ok(r2.get("invoices") == 2 and r2.get("cancelled") == 1 and round(flt(r2.get("cash"))) == round(gt([a2_cash]))
+		ok(r2.get("invoices") == 3 and r2.get("cancelled") == 1 and round(flt(r2.get("cash"))) == round(gt([a2_cash]))
 			and round(flt(r2.get("bank"))) == round(gt([a2_bank])) and round(flt(r2.get("total"))) == round(gt([a2_cash, a2_bank])),
-			"S1 A2: 2 hóa đơn, 1 hủy, Cash = hóa đơn tiền mặt, Bank / QR = hóa đơn chuyển khoản",
+			"S1 A2: 3 hóa đơn bán (chứng từ trả không đếm), 1 hủy, Cash / Total ròng sau trả, Bank / QR = hóa đơn chuyển khoản",
 			f"{r2.get('invoices')} / {r2.get('cancelled')} / {r2.get('cash')} / {r2.get('bank')} / {r2.get('total')}")
+		ok(r2.get("returns") == 1 and round(flt(r2.get("returns_amount"))) == -round(gt([a2_ret]))
+			and round(flt(r2.get("average"))) == round(gt([a2_cash, a2_bank, a2_ret]) / 3),
+			"S1 A2: cột Returns = 1 chứng từ, Returns Amount = -tiền hoàn; Average theo hóa đơn bán",
+			f"{r2.get('returns')} / {r2.get('returns_amount')} / {r2.get('average')}")
 		ok(r1 and round(flt(r1.get("average"))) == round(gt(a1_inv) / 3), "S1 A1: Average = tổng / số hóa đơn")
 		ok(r1.get("cashier_name") and r1.get("branch") == A["branch"], "S1 có tên Cashier + Branch")
 
@@ -208,7 +220,7 @@ def check_pos_shift_report():
 		# S3 biểu đồ theo giờ (posting_time) của chi nhánh A
 		res = run(sysmgr, {**D, "branch": A["branch"]})
 		want = Counter()
-		for n in a1_inv + [a2_cash, a2_bank]:
+		for n in a1_inv + [a2_cash, a2_bank, a2_ret]:
 			t = frappe.db.get_value("POS Invoice", n, "posting_time")
 			want[int(t.total_seconds() // 3600) % 24 if hasattr(t, "total_seconds") else t.hour] += 1
 		got = (res.get("chart") or {}).get("data", {}).get("datasets", [{}])[0].get("values") or []
@@ -244,7 +256,7 @@ def check_pos_shift_report():
 			ok(True, "S4 khoảng ngày > 92 ngày -> lỗi")
 
 		# S5 Group By: tổng các nhóm = tổng theo ca (cùng bộ lọc); System Manager thấy nhóm A + B; Manager A không thấy nhóm của B
-		FIELDS = ("invoices", "cancelled", "total", "cash", "bank")
+		FIELDS = ("invoices", "cancelled", "returns", "returns_amount", "total", "cash", "bank")
 
 		def sums(rows, with_shifts=False):
 			out = {f: round(sum(flt(r.get(f)) for r in rows), 2) for f in FIELDS}
@@ -260,7 +272,7 @@ def check_pos_shift_report():
 				grows = [r for r in res.get("result") or [] if isinstance(r, dict) and r.get("group") not in (None, "")]
 				ok(grows and sums(grows, True) == sums(base), f"S5 {label} Group By {gb}: tổng các nhóm = tổng theo ca",
 					f"nhóm {sums(grows, True)} / ca {sums(base)}")
-				ok(len(res.get("report_summary") or []) == 6 and res.get("chart"), f"S5 {label} Group By {gb}: còn ô tóm tắt + biểu đồ")
+				ok(len(res.get("report_summary") or []) == 7 and res.get("chart"), f"S5 {label} Group By {gb}: còn ô tóm tắt + biểu đồ")
 				if gb in marks:
 					groups = {str(r["group"]) for r in grows}
 					a_mark, b_mark = marks[gb]

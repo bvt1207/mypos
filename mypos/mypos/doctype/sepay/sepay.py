@@ -561,7 +561,8 @@ def _find_invoice_by_code(content, normalized_content):
 
     exact = frappe.get_all(
         "POS Invoice",
-        filters={"payment_code": content.strip(), "docstatus": ["in", [0, 1, 2]]},
+        # is_return = 0: chứng từ trả hàng không bao giờ là đích của webhook (2026-12-05, docs/rules/returns.md).
+        filters={"payment_code": content.strip(), "docstatus": ["in", [0, 1, 2]], "is_return": 0},
         fields=_LOOKUP_FIELDS,
         order_by="creation desc",
         limit=1,
@@ -578,6 +579,7 @@ def _find_invoice_by_code(content, normalized_content):
         SELECT `name`, `docstatus`, `creation`
         FROM `tabPOS Invoice`
         WHERE `docstatus` IN (0, 1, 2)
+          AND IFNULL(`is_return`, 0) = 0
           AND `creation` >= %(since)s
           AND IFNULL(`payment_code`, '') != ''
           AND {expr} = %(code)s

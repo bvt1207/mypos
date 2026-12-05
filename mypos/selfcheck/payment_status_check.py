@@ -279,11 +279,15 @@ def check_payment_status(pos_profile=None, item_code=None, mode_of_payment=None,
 		try:
 			from erpnext.accounts.doctype.pos_invoice.pos_invoice import make_sales_return
 
+			from mypos.mypos.doctype.pos_invoice_hooks.order_return import return_context
+
 			ret = make_sales_return(d)
 			ret.flags.ignore_permissions = True
 			ret.payment_status = UNPAID  # giá trị đánh dấu: hook không được đổi
-			ret.insert()
-			ret.submit()
+			# 0.5.0: chứng từ trả chỉ lưu được trong ngữ cảnh trả đơn của mypos (order_return.guard_return).
+			with return_context(d):
+				ret.insert()
+				ret.submit()
 			r = row(ret.name)
 			ok("5a Đơn trả hàng submit -> payment_status giữ nguyên (không thành Đã thanh toán)",
 				r.is_return and r.docstatus == 1 and r.payment_status == UNPAID, f"({r})")

@@ -3,7 +3,7 @@
     POST /api/method/mypos.mypos.api.order_status_api.<tên_hàm>
 
 - Cột "Đang chuẩn bị" = đơn Chưa làm, "Sẵn sàng nhận món" = đơn Đã làm. Cùng điều kiện đơn với màn Pha chế
-  (`pos_api.get_kitchen_orders`): docstatus 1, status "Paid", đúng POS Profile. Đơn Đã hoàn thành / Khách không nhận /
+  (`pos_api.get_kitchen_orders`): docstatus 1, status "Paid" / "Credit Note Issued" (đã trả một phần), đúng POS Profile. Đơn Đã hoàn thành / Khách không nhận /
   Không thực hiện được / Cancelled / Draft / trả hàng / Consolidated không hiện.
 - POS Profile: Cashier / Kitchen = profile user thuộc về (`require_membership=True`, cùng lỗi với màn Pha chế);
   quản lý (POS MANAGER / System Manager / Administrator) được chọn profile đang bật.
@@ -82,14 +82,17 @@ def items_by_invoice(names):
 
 	Gộp các dòng cùng tên món (cùng món khác tùy chọn -> cộng số lượng), giữ thứ tự dòng đầu tiên; tối đa ITEM_LIMIT món mỗi đơn.
 	"""
+	from ..doctype.pos_invoice_hooks.order_return import net_items
+
 	if not names:
 		return {}
-	rows = frappe.get_all(
+	# Số lượng còn lại sau trả hàng (2026-12-05): món đã trả hết không hiện.
+	rows = net_items(list(names), frappe.get_all(
 		"POS Invoice Item",
 		filters={"parent": ["in", list(names)], "parenttype": "POS Invoice"},
-		fields=["parent", "item_name", "qty"],
+		fields=["parent", "name", "item_name", "qty"],
 		order_by="parent asc, idx asc",
-	)
+	))
 	merged = {}
 	for r in rows:
 		lines = merged.setdefault(r.parent, {})
@@ -180,7 +183,10 @@ def get_order_status_board(pos_profile=None):
 	walk_in = walk_in_by_profile([profile]).get(profile)
 	has_done_at = frappe.get_meta("POS Invoice").has_field("kitchen_done_at")
 
-	base = {"docstatus": 1, "status": "Paid", "pos_profile": profile}
+	from ..doctype.pos_invoice_hooks.kitchen_status import SOLD_STATUSES
+
+	# Paid hoặc Credit Note Issued (đã trả một phần, 2026-12-05).
+	base = {"docstatus": 1, "status": ["in", SOLD_STATUSES], "pos_profile": profile}
 	fields = ["name", "customer", "customer_name", "order_type", "buzzer", "creation"]
 
 	def column(status, extra_fields=()):

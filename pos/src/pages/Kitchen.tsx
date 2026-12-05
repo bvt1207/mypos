@@ -70,6 +70,8 @@ export default function Kitchen() {
 	const load = useCallback(async () => {
 		try {
 			setOrders(((await api.getKitchenOrders()) || []).map(splitKitchenItems));
+			// Đơn có thể vừa bị trả một phần (0.5.0): bỏ chi tiết đã nhớ để tem ly / phiếu pha chế không in món đã trả.
+			details.current.clear();
 			setError("");
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));

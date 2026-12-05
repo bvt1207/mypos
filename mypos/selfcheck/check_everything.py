@@ -66,6 +66,8 @@ def check_everything(include_write=True, only=None):
 		("pos_shift_report_check", "check_pos_shift_report"),
 		# 2026-12-05: khuyến mãi giảm trên cả hóa đơn + đổi điểm (docs/rules/options.md §10)
 		("transaction_discount_check", "check_transaction_discount"),
+		# mypos 0.5.0: trả đơn (chỉ quản lý, trong ca, hoàn tiền mặt, chặn đường vòng; docs/rules/returns.md)
+		("return_order_check", "check_return_order"),
 	]
 	FAIL_RE = re.compile(r"^\s*FAIL\b", re.M)
 	PASS_RE = re.compile(r"^\s*(?:PASS\b|OK\s)", re.M)

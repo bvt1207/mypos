@@ -19,17 +19,21 @@ KS_PREPARED = "Đã làm"
 KS_COMPLETED = "Đã hoàn thành"
 OUTCOME_NOT_PICKED = "Khách không nhận"
 OUTCOME_FAILED = "Không thực hiện được"
+# Đơn đã trả toàn bộ qua luồng trả đơn (2026-12-05, mypos 0.5.0, docs/rules/returns.md) — trạng thái kết thúc.
+KS_RETURNED = "Đã trả hàng"
+# status của đơn bán đã thu tiền, chưa gộp: "Paid", hoặc "Credit Note Issued" khi đã có chứng từ trả (ERPNext set_status).
+SOLD_STATUSES = ("Paid", "Credit Note Issued")
 
 # Bước tiến của màn pha chế (set_kitchen_status đi từng bước theo danh sách này).
 KITCHEN_FLOW = [KS_TODO, KS_PREPARED, KS_COMPLETED]
 # Đơn đã thanh toán ở các trạng thái này chặn đóng ca ("đơn dở").
 KITCHEN_BLOCK_STATUSES = [KS_TODO, KS_PREPARED]
 # Trạng thái kết thúc: không giữ thẻ bàn, không chặn đóng ca.
-KITCHEN_TERMINAL_STATUSES = [KS_COMPLETED, OUTCOME_NOT_PICKED, OUTCOME_FAILED]
+KITCHEN_TERMINAL_STATUSES = [KS_COMPLETED, OUTCOME_NOT_PICKED, OUTCOME_FAILED, KS_RETURNED]
 # Kết quả thu ngân / quản lý được chọn khi xử lý đơn dở (resolve_open_order).
 RESOLVE_OUTCOMES = [KS_COMPLETED, OUTCOME_NOT_PICKED, OUTCOME_FAILED]
 # Thứ tự options của Custom Field Select (phải khớp fixtures/custom_field.json).
-KITCHEN_STATUS_OPTIONS = [KS_TODO, KS_PREPARED, KS_COMPLETED, OUTCOME_NOT_PICKED, OUTCOME_FAILED]
+KITCHEN_STATUS_OPTIONS = [KS_TODO, KS_PREPARED, KS_COMPLETED, OUTCOME_NOT_PICKED, OUTCOME_FAILED, KS_RETURNED]
 
 MANAGER_ROLE = "POS MANAGER"
 LIST_LIMIT = 10  # số mã đơn liệt kê mỗi nhóm trong thông báo chặn đóng ca
@@ -62,7 +66,7 @@ def shift_open_orders(pos_profile, period_start=None):
 	cond = (
 		(inv.pos_profile == pos_profile)
 		& (inv.docstatus == 1)
-		& (inv.status == "Paid")
+		& inv.status.isin(SOLD_STATUSES)
 		& (fn.IfNull(inv.consolidated_invoice, "") == "")
 		& (fn.IfNull(inv.is_return, 0) == 0)
 		& fn.IfNull(inv.custom_kitchen_status, "").isin(["", *KITCHEN_BLOCK_STATUSES])

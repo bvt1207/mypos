@@ -169,7 +169,7 @@ def _invoice_view(invoice_name):
 	invoice = frappe.get_doc("POS Invoice", invoice_name)
 	if invoice.docstatus == 2:
 		return None
-	paid = invoice.docstatus == 1 and invoice.status in ("Paid", "Consolidated")
+	paid = invoice.docstatus == 1 and invoice.status in ("Paid", "Credit Note Issued", "Consolidated")
 	return {
 		"invoice": invoice.name,
 		"order_type": invoice.order_type,

@@ -33,6 +33,19 @@ const itemPromo = (it: Item) => (it.discount_percentage ?? 0) > 0 || (it.price_l
 const promoTotal = (items: Item[]) =>
 	items.reduce((sum, it) => sum + (itemPromo(it) ? ((it.price_list_rate ?? 0) - it.rate) * it.qty : 0), 0);
 
+/** Số lượng còn lại sau trả hàng; bỏ dòng đã trả hết (phiếu pha chế / tem ly, 0.5.0). */
+export const netItems = (items: Item[]): Item[] =>
+	items
+		.map((it) => {
+			const left = it.qty - (it.returned_qty ?? 0);
+			return left === it.qty ? it : { ...it, qty: left, amount: it.qty ? (it.amount * left) / it.qty : 0 };
+		})
+		.filter((it) => it.qty > 0);
+
+/** Chứng từ trả: in số lượng / thành tiền dương. */
+const absItems = (items: Item[]): Item[] =>
+	items.map((it) => ({ ...it, qty: Math.abs(it.qty), amount: Math.abs(it.amount) }));
+
 export default function ReceiptModal({ order, kind = "customer", forced = false, onPrinted, onClose }: Props) {
 	const { config } = usePos();
 	const [attempted, setAttempted] = useState(false);
@@ -67,14 +80,24 @@ export default function ReceiptModal({ order, kind = "customer", forced = false,
 	const brand = config?.brand;
 	const isDraft = order.docstatus === 0;
 	const isKitchen = kind === "kitchen";
-	const title = isKitchen ? "PHIẾU PHA CHẾ" : isDraft ? "HÓA ĐƠN TẠM TÍNH" : "HÓA ĐƠN";
-	const heading = isKitchen ? "In phiếu pha chế" : forced ? "In hóa đơn cho khách" : "In lại hóa đơn";
+	// Chứng từ trả (0.5.0): "PHIẾU TRẢ HÀNG", số lượng / tiền in dương, dòng "Hoàn tiền mặt".
+	const isReturn = !!order.is_return;
+	const title = isKitchen ? "PHIẾU PHA CHẾ" : isReturn ? "PHIẾU TRẢ HÀNG" : isDraft ? "HÓA ĐƠN TẠM TÍNH" : "HÓA ĐƠN";
+	const heading = isKitchen
+		? "In phiếu pha chế"
+		: isReturn
+			? "In phiếu trả hàng"
+			: forced
+				? "In hóa đơn cho khách"
+				: "In lại hóa đơn";
 	const modeLabel = (mode: string) =>
 		config?.payment_modes.find((m) => m.name === mode)?.label || mode;
-	const paidRows = order.payments.filter((p) => p.amount > 0);
+	const paidRows = order.payments.filter((p) => (isReturn ? p.amount < 0 : p.amount > 0));
+	// Phiếu pha chế: chỉ số lượng CÒN LẠI sau trả hàng (món đã trả không pha chế).
+	const baseItems = isKitchen ? netItems(order.items) : isReturn ? absItems(order.items) : order.items;
 	// Phiếu pha chế: chỉ món có cờ "Gửi pha chế"; món lấy tại quầy ghi một dòng cuối. Hóa đơn khách: mọi món.
-	const shownItems = isKitchen ? order.items.filter((it) => it.send_to_kitchen !== 0) : order.items;
-	const counterItems = isKitchen ? order.items.filter((it) => it.send_to_kitchen === 0) : [];
+	const shownItems = isKitchen ? baseItems.filter((it) => it.send_to_kitchen !== 0) : baseItems;
+	const counterItems = isKitchen ? baseItems.filter((it) => it.send_to_kitchen === 0) : [];
 
 	const doPrint = () => {
 		setAttempted(true);
@@ -166,9 +189,15 @@ export default function ReceiptModal({ order, kind = "customer", forced = false,
 						<div className="pos-receipt__title">{title}</div>
 
 						<div className="pos-receipt__row">
-							<span>Mã đơn</span>
+							<span>{isReturn ? "Mã phiếu" : "Mã đơn"}</span>
 							<strong>{order.name}</strong>
 						</div>
+						{isReturn && order.return_against ? (
+							<div className="pos-receipt__row">
+								<span>Trả cho đơn</span>
+								<strong>{order.return_against}</strong>
+							</div>
+						) : null}
 						<div className="pos-receipt__row">
 							<span>Giờ</span>
 							<span>{formatStamp(order.creation)}</span>
@@ -244,7 +273,26 @@ export default function ReceiptModal({ order, kind = "customer", forced = false,
 							</>
 						) : null}
 
-						{!isKitchen ? (
+						{isReturn ? (
+							<>
+								<hr className="pos-receipt__sep" />
+								{order.return_reason ? (
+									<div className="pos-receipt__note">
+										<strong>Lý do:</strong> {order.return_reason}
+									</div>
+								) : null}
+								<div className="pos-receipt__row pos-receipt__total">
+									<span>Hoàn tiền mặt</span>
+									<span>{formatMoney(Math.abs(order.amount), order.currency)}</span>
+								</div>
+								<div className="pos-receipt__row">
+									<span>Hình thức</span>
+									<span>{paidRows.map((p) => modeLabel(p.mode_of_payment)).join(", ") || "Tiền mặt"}</span>
+								</div>
+							</>
+						) : null}
+
+						{!isKitchen && !isReturn ? (
 							<>
 								<hr className="pos-receipt__sep" />
 								{promoTotal(order.items) > 0 ? (
@@ -289,6 +337,12 @@ export default function ReceiptModal({ order, kind = "customer", forced = false,
 											: paidRows.map((p) => modeLabel(p.mode_of_payment)).join(", ")}
 									</span>
 								</div>
+								{(order.returned_amount ?? 0) > 0 ? (
+									<div className="pos-receipt__row">
+										<span>Đã hoàn tiền ({order.return_state})</span>
+										<span>−{formatMoney(order.returned_amount ?? 0, "")}</span>
+									</div>
+								) : null}
 							</>
 						) : null}
 
