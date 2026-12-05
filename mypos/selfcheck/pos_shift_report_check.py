@@ -477,6 +477,18 @@ def check_pos_shift_report():
 				frappe.db.rollback()
 		for e in users_made:
 			frappe.clear_cache(user=e)
+		# ERPNext chặn hủy phiếu đóng ca khi POS Profile còn ca "Open" (pos_closing_entry.check_pce_is_cancellable) -> ca đang mở của
+		# QUÁN THỬ (A2, B1) đánh dấu Closed trước (dữ liệu thử, zz_test_shop xóa ngay sau). Trước 2026-12-05 thiếu bước này nên mỗi lần
+		# chạy sót phiếu đóng ca + hóa đơn của quán thử.
+		for s in shops:
+			try:
+				for op in frappe.get_all("POS Opening Entry", filters={"pos_profile": s["pos_profile"], "docstatus": 1, "status": "Open"},
+						pluck="name"):
+					frappe.db.set_value("POS Opening Entry", op, "status", "Closed", update_modified=False)
+				frappe.db.commit()
+			except Exception as ex:  # noqa: BLE001
+				frappe.db.rollback()
+				print(f"WARN chưa đánh dấu được ca thử {s['tag']}: {str(ex)[:120]}")
 		# đóng ca: hủy phiếu (ERPNext bỏ gộp: hủy Merge Log + Sales Invoice), xóa Merge Log, Sales Invoice + sổ, phiếu đóng ca
 		for ce_name in closings:
 			try:
