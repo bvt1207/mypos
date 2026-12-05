@@ -13,7 +13,7 @@ function newRequestId(): string {
 }
 
 /**
- * Hộp "Trả đơn" (quản lý, mypos 0.5.0, docs/rules/returns.md). Server là nguồn quyết định: dòng nào trả được, số lượng tối đa,
+ * Hộp "Trả đơn" (thu ngân + quản lý, mypos 0.5.0, docs/rules/returns.md). Server là nguồn quyết định: dòng nào trả được, số lượng tối đa,
  * số tiền hoàn (preview_return), và kiểm lại toàn bộ khi xác nhận. Chỉ hoàn tiền mặt.
  * request_id sinh MỘT lần khi mở hộp: bấm lặp / gửi lại chỉ tạo một chứng từ trả.
  */

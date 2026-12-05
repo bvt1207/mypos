@@ -1,7 +1,9 @@
 """API trả đơn cho màn Đơn hàng (/pos) — mypos 0.5.0 (2026-12-05). Quy tắc: docs/rules/returns.md; logic: order_return.py.
 
-Chỉ quản lý: POS MANAGER, System Manager, Administrator (pos_api._pos_roles().manager). Thu ngân / pha chế -> PermissionError.
-Đơn phải thuộc POS Profile của người thao tác (cùng hàm xác định profile với màn Đơn hàng: resolve_pos_profile_name).
+Ai được trả (2026-12-05, đổi trong 0.5.0): POS CASHIER, POS MANAGER, System Manager, Administrator (`RETURN_ROLE_KEYS` trên
+pos_api._pos_roles()). POS KITCHEN (không kèm role trên) -> PermissionError.
+Đơn phải thuộc POS Profile của người thao tác (cùng hàm xác định profile với màn Đơn hàng: resolve_pos_profile_name; người không phải quản lý
+phải nằm trong "Applicable for Users" của profile — require_membership). Ca đang mở / lý do / tiền mặt / request_id: order_return + _return_once.
 """
 
 import re
@@ -17,17 +19,25 @@ from .pos_api import _pos_roles, retry_on_lock_conflict
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 
 
-def _require_manager():
-	if not _pos_roles()["manager"]:
-		frappe.throw(_("Chỉ quản lý (POS MANAGER) được trả đơn."), frappe.PermissionError)
+# Khóa của pos_api._pos_roles() được trả đơn — MỘT nơi (đổi quyền chỉ sửa ở đây). "manager" gồm System Manager / Administrator.
+RETURN_ROLE_KEYS = ("manager", "cashier")
 
 
-def _load(invoice_name):
+def _require_return_role():
+	roles = _pos_roles()
+	if not any(roles[k] for k in RETURN_ROLE_KEYS):
+		frappe.throw(_("Bạn không có quyền trả đơn (cần role POS CASHIER hoặc POS MANAGER)."), frappe.PermissionError)
+	return roles
+
+
+def _load(invoice_name, roles=None):
 	"""Đơn gốc trong phạm vi chi nhánh của người thao tác (ngoài phạm vi = như không tồn tại)."""
+	roles = roles or _pos_roles()
 	if not invoice_name or not frappe.db.exists("POS Invoice", invoice_name):
 		frappe.throw(_("Không tìm thấy đơn."), frappe.DoesNotExistError)
 	invoice = frappe.get_doc("POS Invoice", invoice_name)
-	if invoice.pos_profile != resolve_pos_profile_name():
+	# Thu ngân: bắt buộc thuộc Applicable for Users của POS Profile (không rơi sang "profile đang bật duy nhất").
+	if invoice.pos_profile != resolve_pos_profile_name(require_membership=not roles["manager"]):
 		frappe.throw(_("Không tìm thấy đơn."), frappe.DoesNotExistError)
 	return invoice
 
@@ -59,16 +69,16 @@ def _options_payload(invoice, info):
 @frappe.whitelist()
 def get_return_options(invoice_name):
 	"""Các dòng trả được của đơn: {mode: partial|full_only|blocked, reason, paid, refunded, refundable, lines[...]}."""
-	_require_manager()
-	invoice = _load(invoice_name)
+	roles = _require_return_role()
+	invoice = _load(invoice_name, roles)
 	return _options_payload(invoice, R.analyze(invoice))
 
 
 @frappe.whitelist()
 def preview_return(invoice_name, items):
 	"""Số tiền hoàn do server tính cho lựa chọn `items` = [{row, qty}] (dựng chứng từ trong bộ nhớ, không lưu)."""
-	_require_manager()
-	invoice = _load(invoice_name)
+	roles = _require_return_role()
+	invoice = _load(invoice_name, roles)
 	info = R.analyze(invoice)
 	if info["mode"] == R.MODE_BLOCKED:
 		frappe.throw(info["reason"])
@@ -85,7 +95,7 @@ def return_order(invoice_name, items, reason, request_id):
 	request_id (UUID của client, mỗi lần mở hộp trả): đã có chứng từ cùng request_id -> trả lại chứng từ đó, không tạo mới.
 	Chứng từ do thu ngân của ca sở hữu (owner) để đóng ca gom được; người thao tác thật ghi ở custom_return_by.
 	"""
-	_require_manager()
+	roles = _require_return_role()
 	reason = (reason or "").strip()
 	if not reason:
 		frappe.throw(_("Nhập lý do trả hàng."))
@@ -95,7 +105,7 @@ def return_order(invoice_name, items, reason, request_id):
 	if not REQUEST_ID_RE.match(request_id):
 		frappe.throw(_("Mã yêu cầu không hợp lệ. Mở lại hộp trả đơn."))
 	actor = frappe.session.user
-	return retry_on_lock_conflict(lambda: _return_once(invoice_name, items, reason, request_id, actor))
+	return retry_on_lock_conflict(lambda: _return_once(invoice_name, items, reason, request_id, actor, roles))
 
 
 def _existing(request_id, invoice_name):
@@ -108,8 +118,8 @@ def _existing(request_id, invoice_name):
 	return name
 
 
-def _return_once(invoice_name, items, reason, request_id, actor):
-	_load(invoice_name)  # phạm vi chi nhánh (trước khi khóa)
+def _return_once(invoice_name, items, reason, request_id, actor, roles=None):
+	_load(invoice_name, roles)  # phạm vi chi nhánh (trước khi khóa)
 	return create_return(invoice_name, items, reason, request_id, actor)
 
 

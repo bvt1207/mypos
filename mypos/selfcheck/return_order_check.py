@@ -4,7 +4,8 @@ def check_return_order():
 	    bench --site <site> execute mypos.selfcheck.return_order_check.check_return_order
 
 	Món: CF 30.000 (không pha chế), TS 35.000 (pha chế), STK 10.000 (tồn kho, không pha chế), DRK 10.000 (Product Bundle ING x2 + ICE x1,
-	pha chế), FREE 20.000 (luật tạm mua 2 tặng 1). User tạm: quản lý A / B (POS MANAGER, thuộc profile A / B), thu ngân, pha chế.
+	pha chế), FREE 20.000 (luật tạm mua 2 tặng 1). User tạm: quản lý A / B (POS MANAGER, thuộc profile A / B), thu ngân A / B, pha chế,
+	System Manager (thuộc profile A).
 	R1 đơn chỉ món không pha chế -> trả toàn bộ: chứng từ trả âm, Cash, owner = thu ngân của ca, người trả ghi riêng; đơn gốc "Đã trả toàn bộ".
 	R2 đơn có món pha chế "Chưa làm": trả một phần -> Pha chế / TV chỉ còn món chưa trả; trả nốt -> "Đã trả hàng", rời màn Pha chế.
 	R3 "Đã làm": dòng pha chế khóa, server từ chối.
@@ -14,14 +15,14 @@ def check_return_order():
 	R7 đơn gốc chuyển khoản -> hoàn tiền mặt (Mode of Payment Cash của profile).
 	R8 tồn khả dụng tăng lại ngay (món tồn kho + nguyên liệu Product Bundle).
 	R9 chặn đường vòng: make_sales_return + insert, frappe.client.insert (REST), ngữ cảnh của đơn khác.
-	R10 thu ngân / pha chế không trả được (PermissionError).
-	R11 không có ca mở / đơn không thuộc ca đang mở -> chặn.
+	R10 quyền: thu ngân trả được đơn trong ca của mình (lý do bắt buộc, người trả ghi lại), System Manager trả được, pha chế bị từ chối.
+	R11 không có ca mở / đơn không thuộc ca đang mở -> chặn (quản lý + thu ngân).
 	R12 tranh chấp (tuần tự): pha chế bấm trước -> trả bị từ chối; trả hết món pha chế trước -> pha chế bị từ chối.
 	R13 gửi lặp cùng request_id -> một chứng từ.
 	R14 hàng tặng: trả một phần bị chặn, trả toàn bộ = đúng số đã thu.
 	R15 giảm hóa đơn 3,33%: trả một phần nhiều lần, tổng hoàn = đã thu (không lệch 1 đồng).
 	R16 đổi điểm: trả một phần bị chặn; trả toàn bộ hoàn đủ điểm đã đổi, điểm tích còn 0.
-	R17 quản lý chi nhánh A không trả / xem được đơn chi nhánh B.
+	R17 quản lý / thu ngân chi nhánh A không trả / xem được đơn chi nhánh B; thu ngân B trả được.
 	R18 đóng ca thật (ERPNext commit khi gộp; dọn phiếu đóng ca / Merge Log / Sales Invoice + khôi phục Allow Negative Stock): tiền mặt kỳ vọng = bán - hoàn; gộp OK, credit note trỏ hóa đơn hợp nhất; sổ kho ròng đúng.
 	"""
 	import time
@@ -178,6 +179,7 @@ def check_return_order():
 		cashier = mkuser("cashier", ["POS CASHIER"], A["pos_profile"])
 		kitchen = mkuser("kitchen", ["POS KITCHEN"], A["pos_profile"])
 		cashier_b = mkuser("cashierb", ["POS CASHIER"], B["pos_profile"])
+		sysmgr = mkuser("sysmgr", ["System Manager"], A["pos_profile"])
 		company = A["company"]
 		ob = frappe.get_doc({"doctype": "POS Opening Entry", "period_start_date": frappe.utils.now_datetime(), "posting_date": nowdate(),
 			"company": company, "pos_profile": B["pos_profile"], "user": cashier_b,
@@ -279,6 +281,11 @@ def check_return_order():
 			and round(doc(n6).custom_returned_amount) == 90000 and opt["mode"] == "blocked", f"{r6a['refund']} / {r6b['refund']} / {opt['mode']}")
 		bad, msg = fails(mgr_a, RA.return_order, n6, [{"row": rows_of(n6)[CF], "qty": 1}], "x", frappe.generate_hash(length=24))
 		ok("R6 lần trả thứ ba bị chặn", bad, msg)
+		# Không có tab / bộ lọc riêng cho đơn đã trả: đơn vẫn nằm trong "Đã thanh toán" của ca, mang trạng thái trả (huy hiệu).
+		paid_rows = {o["name"]: o for o in as_user(cashier, P.get_orders, status="paid", limit=200)}
+		ok("R6 đơn đã trả vẫn ở danh sách 'Đã thanh toán' với huy hiệu 'Đã trả toàn bộ' + số đã hoàn",
+			n6 in paid_rows and paid_rows[n6].get("custom_return_state") == R.RETURN_STATE_FULL
+			and round(flt(paid_rows[n6].get("custom_returned_amount"))) == 90000, str(paid_rows.get(n6)))
 
 		# R7 gốc chuyển khoản -> hoàn tiền mặt
 		n7 = paid(A, [L(CF)], bank=True)
@@ -331,24 +338,36 @@ def check_return_order():
 		ok("R9 ngữ cảnh trả của đơn khác không dùng được", bad, msg)
 		ok("R9 không có chứng từ trả nào của n9", not frappe.db.exists("POS Invoice", {"is_return": 1, "return_against": n9}))
 
-		# R10 thu ngân / pha chế
-		for label, u in (("Thu ngân", cashier), ("Pha chế", kitchen)):
-			b1, _m = fails(u, RA.get_return_options, n9, exc=frappe.PermissionError)
-			b2, _m2 = fails(u, RA.return_order, n9, [{"row": rows_of(n9)[CF], "qty": 1}], "x", frappe.generate_hash(length=24),
-				exc=frappe.PermissionError)
-			ok(f"R10 {label} không xem / không trả được", b1 and b2)
+		# R10 quyền (2026-12-05): thu ngân + quản lý + System Manager trả được; pha chế bị từ chối
+		b1, _m = fails(kitchen, RA.get_return_options, n9, exc=frappe.PermissionError)
+		b2, _m2 = fails(kitchen, RA.return_order, n9, [{"row": rows_of(n9)[CF], "qty": 1}], "x", frappe.generate_hash(length=24),
+			exc=frappe.PermissionError)
+		ok("R10 pha chế (POS KITCHEN) không xem / không trả được", b1 and b2)
 		det = as_user(cashier, P.get_order_detail, n9)
-		ok("R10 chi tiết đơn của thu ngân: can_return = false", not det["can_return"])
+		ok("R10 chi tiết đơn của thu ngân: can_return = true", det["can_return"], str(det.get("return_block_reason")))
+		n10 = paid(A, [L(CF, 2)])
+		bad, msg = fails(cashier, RA.return_order, n10, [{"row": rows_of(n10)[CF], "qty": 1}], "   ", frappe.generate_hash(length=24))
+		ok("R10 thu ngân: thiếu lý do -> bị từ chối", bad, msg)
+		res = ret(cashier, n10, {CF: 1})
+		rd = doc(res["return_name"])
+		ok("R10 thu ngân trả được đơn trong ca của mình: Cash âm, người trả = thu ngân, owner = thu ngân của ca",
+			round(res["refund"]) == 30000 and rd.custom_return_by == cashier and rd.owner == "Administrator"
+			and frappe.db.get_value("Mode of Payment", rd.payments[0].mode_of_payment, "type") == "Cash" and rd.custom_return_at,
+			f"{res} / {rd.custom_return_by} / {rd.owner}")
+		res = ret(sysmgr, n10, {CF: 1})
+		ok("R10 System Manager trả được (phần còn lại)", round(res["refund"]) == 30000 and doc(n10).custom_return_state == R.RETURN_STATE_FULL)
 
-		# R11 ca
+		# R11 ca (quản lý và thu ngân)
 		frappe.db.set_value("POS Opening Entry", A["opening"], "status", "Closed", update_modified=False)
-		blocked_no_shift = as_user(mgr_a, RA.get_return_options, n9)["mode"] == "blocked"
+		blocked_no_shift = all(as_user(u, RA.get_return_options, n9)["mode"] == "blocked" for u in (mgr_a, cashier))
+		bad_ns, _m = fails(cashier, RA.return_order, n9, [{"row": rows_of(n9)[CF], "qty": 1}], "x", frappe.generate_hash(length=24))
 		frappe.db.set_value("POS Opening Entry", A["opening"], "status", "Open", update_modified=False)
 		frappe.db.set_value("POS Invoice", n9, "owner", cashier, update_modified=False)
-		blocked_other = as_user(mgr_a, RA.get_return_options, n9)["mode"] == "blocked"
+		blocked_other = all(as_user(u, RA.get_return_options, n9)["mode"] == "blocked" for u in (mgr_a, cashier))
 		frappe.db.set_value("POS Invoice", n9, "owner", "Administrator", update_modified=False)
 		frappe.db.commit()
-		ok("R11 không có ca mở -> chặn; đơn không thuộc ca đang mở -> chặn", blocked_no_shift and blocked_other)
+		ok("R11 không có ca mở -> chặn (quản lý + thu ngân, server từ chối); đơn không thuộc ca đang mở -> chặn",
+			blocked_no_shift and bad_ns and blocked_other)
 
 		# R12 tranh chấp (tuần tự)
 		n12 = paid(A, [L(TS), L(CF)])
@@ -437,8 +456,13 @@ def check_return_order():
 		bad2, _m = fails(mgr_a, RA.return_order, nb, [{"row": rows_of(nb)[fxb["codes"]["STK"]], "qty": 1}], "x",
 			frappe.generate_hash(length=24), exc=frappe.DoesNotExistError)
 		ok("R17 quản lý A không xem / không trả được đơn chi nhánh B", bad and bad2, msg)
-		res = ret(mgr_b, nb, {fxb["codes"]["STK"]: 1})
-		ok("R17 quản lý B trả được đơn chi nhánh B", round(res["refund"]) == 10000)
+		bad3, _m = fails(cashier, RA.get_return_options, nb, exc=frappe.DoesNotExistError)
+		bad4, _m = fails(cashier, RA.return_order, nb, [{"row": rows_of(nb)[fxb["codes"]["STK"]], "qty": 1}], "x",
+			frappe.generate_hash(length=24), exc=frappe.DoesNotExistError)
+		ok("R17 thu ngân A không xem / không trả được đơn chi nhánh B", bad3 and bad4)
+		ok("R17 quản lý B xem được đơn chi nhánh B", as_user(mgr_b, RA.get_return_options, nb)["mode"] == "partial")
+		res = ret(cashier_b, nb, {fxb["codes"]["STK"]: 1})
+		ok("R17 thu ngân B trả được đơn chi nhánh B (ca của mình)", round(res["refund"]) == 10000)
 
 		# R18 đóng ca chi nhánh B. ERPNext commit trong lúc gộp -> thiết lập tạm phải khôi phục tay (finally), phiếu đóng ca dọn ở finally ngoài.
 		nb2 = as_user(cashier_b, paid, B, [L(fxb["codes"]["STK"], 3)])

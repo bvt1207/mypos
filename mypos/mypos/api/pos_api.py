@@ -1740,7 +1740,7 @@ def get_order_detail(invoice_name):
 		for row in invoice.payments
 	]
 
-	# Trả hàng (2026-12-05): các chứng từ trả + khả năng trả (chỉ tính cho quản lý; nút "Trả đơn" chỉ hiện cho quản lý).
+	# Trả hàng (2026-12-05): các chứng từ trả + khả năng trả (tính cho thu ngân / quản lý — role được trả, return_api._require_return_role).
 	returns = [
 		{
 			"name": r.name,
@@ -1752,7 +1752,8 @@ def get_order_detail(invoice_name):
 		for r in (R.returns_of(invoice.name) if not cint(invoice.get("is_return")) else [])
 	]
 	can_return, return_block_reason = False, ""
-	if _pos_roles()["manager"] and invoice.docstatus == 1 and not cint(invoice.get("is_return")):
+	roles = _pos_roles()
+	if (roles["manager"] or roles["cashier"]) and invoice.docstatus == 1 and not cint(invoice.get("is_return")):
 		info = R.analyze(invoice)
 		can_return = info["mode"] != R.MODE_BLOCKED
 		return_block_reason = "" if can_return else info["reason"]

@@ -8,13 +8,13 @@
 Luồng **trả đơn** ở màn Đơn hàng (/pos). Có **thay đổi hành vi** (chặn tạo chứng từ trả ngoài MYPOS) — đọc "Nâng cấp".
 
 ### Added
-- Nút **"Trả đơn"** (chỉ quản lý: POS MANAGER / System Manager / Administrator) ở chi tiết đơn đã thanh toán: chọn dòng + số lượng, lý do bắt
+- Nút **"Trả đơn"** (thu ngân POS CASHIER + quản lý POS MANAGER / System Manager / Administrator; POS KITCHEN không) ở chi tiết đơn đã thanh toán: chọn dòng + số lượng, lý do bắt
   buộc, hiện "Hoàn tiền mặt X" do server tính, sinh POS Invoice trả chuẩn ERPNext (`is_return`, `return_against`, số âm), hoàn tồn kho (cả
   Product Bundle), trả nhiều lần không vượt số đã mua. Chỉ đơn của ca đang mở, chưa gộp; hoàn **chỉ tiền mặt** (Cash của POS Profile) kể cả
   đơn gốc trả QR. Dòng không pha chế luôn trả được; dòng pha chế chỉ khi "Chưa làm" / "Không thực hiện được". Đơn có hàng tặng / đổi điểm chỉ trả
   toàn bộ; giảm hóa đơn phân bổ theo tỷ lệ (lần trả cuối = đã thu − đã hoàn). Chống bấm lặp (request_id), khóa dòng chống tranh chấp với pha chế.
-- Đơn gốc: trạng thái "Đã trả một phần / Đã trả toàn bộ", số tiền đã hoàn, danh sách chứng từ trả (lý do, người, giờ, in phiếu); tag + bộ lọc
-  "Đã trả" ở danh sách; **PHIẾU TRẢ HÀNG** in được.
+- Đơn gốc: trạng thái "Đã trả một phần / Đã trả toàn bộ", số tiền đã hoàn, danh sách chứng từ trả (lý do, người, giờ, in phiếu); huy hiệu
+  trên thẻ đơn (đơn đã trả vẫn ở "Đã thanh toán", không có tab / bộ lọc riêng); **PHIẾU TRẢ HÀNG** in được.
 - Custom Field POS Invoice: `custom_return_state`, `custom_returned_amount`, `custom_return_reason`, `custom_return_by`, `custom_return_at`,
   `custom_return_request_id`; trạng thái pha chế mới **"Đã trả hàng"**.
 - POS Shift Report: cột **Returns** + **Returns Amount**, ô tóm tắt Returns.

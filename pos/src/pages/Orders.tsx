@@ -69,9 +69,9 @@ export default function Orders() {
 	const [cancelReason, setCancelReason] = useState("");
 	const [cancelNote, setCancelNote] = useState("");
 	const [receipt, setReceipt] = useState<{ order: OrderDetail; forced: boolean } | null>(null);
-	// Trả đơn (0.5.0, chỉ quản lý): hộp chọn món + bộ lọc "Đã trả" ở tab Đã thanh toán.
+	// Trả đơn (0.5.0): thu ngân + quản lý (server kiểm role, ca, chi nhánh). Đơn đã trả vẫn ở "Đã thanh toán", chỉ có huy hiệu.
 	const [returnOpen, setReturnOpen] = useState(false);
-	const [returnedOnly, setReturnedOnly] = useState(false);
+	const canReturnRole = !!(config?.roles?.manager || config?.roles?.cashier);
 	const [busy, setBusy] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState("");
@@ -197,11 +197,13 @@ export default function Orders() {
 		}
 	}, [draftParam, setMode]);
 
-	const list = useMemo(() => {
-		const rows =
-			mode === "history" ? history : (tab === "draft" ? drafts : paid).filter((o) => orderMatches(o, search));
-		return returnedOnly && (mode === "history" || tab === "paid") ? rows.filter((o) => !!o.custom_return_state) : rows;
-	}, [mode, history, tab, drafts, paid, search, returnedOnly]);
+	const list = useMemo(
+		() =>
+			mode === "history"
+				? history
+				: (tab === "draft" ? drafts : paid).filter((o) => orderMatches(o, search)),
+		[mode, history, tab, drafts, paid, search]
+	);
 
 	// Bộ đếm tab: COUNT của server; khi đang tìm thì đếm theo danh sách đã lọc.
 	const draftCount = search
@@ -326,16 +328,6 @@ export default function Orders() {
 						<button type="button" className={`pos-tab ${tab === "paid" ? "is-active" : ""}`} onClick={() => setTab("paid")}>
 							Đã thanh toán <span className="pos-tab__count">{paidCount}</span>
 						</button>
-						{tab === "paid" ? (
-							<button
-								type="button"
-								className={`pos-tab ${returnedOnly ? "is-active" : ""}`}
-								aria-pressed={returnedOnly}
-								onClick={() => setReturnedOnly((v) => !v)}
-							>
-								Đã trả
-							</button>
-						) : null}
 					</div>
 				) : (
 					<div className="pos-orders-filter" role="group" aria-label="Khoảng ngày">
@@ -365,14 +357,6 @@ export default function Orders() {
 								}}
 							/>
 						</label>
-						<button
-							type="button"
-							className={`pos-tab ${returnedOnly ? "is-active" : ""}`}
-							aria-pressed={returnedOnly}
-							onClick={() => setReturnedOnly((v) => !v)}
-						>
-							Đã trả
-						</button>
 						<span className="pos-orders-filter__count">
 							{historyLoading && !historyInfo ? "Đang tải…" : `${historyTotal} đơn`}
 						</span>
@@ -627,13 +611,13 @@ export default function Orders() {
 										In
 									</button>
 								) : null}
-								{!isDraft && isManager && detail.can_return ? (
+								{!isDraft && canReturnRole && detail.can_return ? (
 									<button type="button" className="pos-btn pos-btn--danger" disabled={busy} onClick={() => setReturnOpen(true)}>
 										Trả đơn
 									</button>
 								) : null}
 							</div>
-							{!isDraft && isManager && !detail.can_return && detail.return_block_reason ? (
+							{!isDraft && canReturnRole && !detail.can_return && detail.return_block_reason ? (
 								<div className="pos-order-detail__auto">Không trả được: {detail.return_block_reason}</div>
 							) : null}
 						</>

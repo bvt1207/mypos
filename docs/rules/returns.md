@@ -6,9 +6,24 @@
 
 ## 1. Ai, khi nào
 
-- **Chỉ quản lý**: POS MANAGER, System Manager, Administrator (`pos_api._pos_roles().manager`). Thu ngân / pha chế không thấy nút "Trả đơn"
-  và server trả PermissionError. "MYPOS Admin" là workspace của System Manager, không phải role.
-- Đơn thuộc **POS Profile của người thao tác** (cùng `resolve_pos_profile_name` với màn Đơn hàng). Đơn chi nhánh khác = "Không tìm thấy đơn".
+- **Thu ngân + quản lý** (đổi 2026-12-05, trong 0.5.0): POS CASHIER, POS MANAGER, System Manager, Administrator — hằng
+  `return_api.RETURN_ROLE_KEYS = ("manager", "cashier")` trên `pos_api._pos_roles()`, kiểm ở server (`_require_return_role`) cho cả 3 API.
+  POS KITCHEN (không kèm role trên) không thấy nút "Trả đơn" và server trả PermissionError. "MYPOS Admin" là workspace của System Manager, không phải role.
+- Đơn thuộc **POS Profile của người thao tác** (cùng `resolve_pos_profile_name` với màn Đơn hàng; người không phải quản lý phải nằm trong
+  "Applicable for Users" của profile — `require_membership`). Đơn chi nhánh khác = "Không tìm thấy đơn".
+- Mọi chốt khác giữ nguyên cho thu ngân: chỉ ca đang mở của đúng POS Profile, lý do bắt buộc, chỉ hoàn tiền mặt, ghi người / giờ
+  (`custom_return_by` / `custom_return_at`), `request_id`, chặn Desk Return / REST / API chuẩn.
+
+| Thao tác | POS CASHIER | POS MANAGER | System Manager / Administrator | POS KITCHEN |
+|---|---|---|---|---|
+| Thấy nút "Trả đơn", xem dòng trả được (`get_return_options`) | Có (profile mình) | Có (profile mình) | Có | Không |
+| Xem tiền hoàn (`preview_return`) | Có | Có | Có | Không |
+| Trả đơn (`return_order`) | Có (ca đang mở của profile mình) | Có | Có | Không |
+| Tạo chứng từ trả qua Desk / REST / `make_sales_return` | Không | Không | Không | Không |
+| Hủy chứng từ trả | Không (không có Cancel) | Không | Chỉ Administrator / role có Cancel chuẩn | Không |
+
+- Màn Đơn hàng **không có tab / bộ lọc riêng** cho đơn đã trả (bỏ 2026-12-05): đơn đã trả vẫn trong "Đã thanh toán", chỉ có huy hiệu
+  "Đã trả một phần / Đã trả toàn bộ" trên thẻ và chi tiết (tiền hoàn, chứng từ trả, lý do, người, In phiếu).
 - Đơn được trả khi: đơn bán đã thu tiền (docstatus 1, `is_return` 0, status `Paid` hoặc `Credit Note Issued`), **chưa gộp**, thuộc **ca đang
   mở** của POS Profile (`owner` = thu ngân của ca, giờ ghi sổ ≥ giờ mở ca), POS Profile có Mode of Payment loại **Cash**.
   Ca đã đóng / đơn đã gộp → "xử lý trả hàng ngoài MYPOS (kế toán)". Không có ca mở → chặn.

@@ -92,12 +92,12 @@ Cần: một ca đang mở của POS Profile chi nhánh; `MYPOS Order QR` của 
 
 | # | Tài khoản | Thao tác | Mong đợi | PASS / FAIL |
 |---|---|---|---|---|
-| R1 | Manager chi nhánh | Đơn đã thu 90.000 (3 món không pha chế) → "Trả đơn" → chọn 1 món, lý do → xác nhận | "Hoàn tiền mặt 30.000"; phiếu trả hàng in được; đơn gốc "Đã trả một phần", tag đỏ | |
+| R1 | Cashier chi nhánh (trong ca của mình) | Đơn đã thu 90.000 (3 món không pha chế) → "Trả đơn" → chọn 1 món, lý do → xác nhận | "Hoàn tiền mặt 30.000"; phiếu trả hàng in được; đơn gốc "Đã trả một phần", tag đỏ; đơn vẫn ở tab "Đã thanh toán" (không có tab "Đã trả") | |
 | R2 | Manager | Trả nốt 2 món | Tổng hoàn 90.000, "Đã trả toàn bộ", nút "Trả đơn" biến mất kèm lý do | |
 | R3 | Manager | Đơn có món pha chế "Chưa làm" → trả một món | Màn Pha chế / TV chỉ còn món chưa trả; trả hết → đơn rời màn Pha chế | |
 | R4 | Kitchen + Manager | Pha chế bấm "Đã làm" → Manager mở "Trả đơn" | Dòng pha chế mờ "Đã pha chế, không thể trả"; dòng không pha chế vẫn trả được | |
 | R5 | Manager | Đơn gốc trả QR → trả đơn | Chứng từ trả chỉ một dòng tiền mặt âm | |
-| R6 | Cashier / Kitchen | Mở chi tiết đơn đã thanh toán | Không có nút "Trả đơn" | |
+| R6 | Kitchen; Cashier chi nhánh khác | Kitchen mở `/pos` (chỉ Pha chế); Cashier A gọi trả đơn của chi nhánh B | Kitchen không có nút "Trả đơn"; Cashier A bị từ chối "Không tìm thấy đơn" | |
 | R7 | System Manager | Desk → POS Invoice đã submit → menu Create | Không có "Return"; tạo POS Invoice trả qua REST / import → lỗi "Chứng từ trả hàng chỉ được tạo từ màn Đơn hàng…" | |
 | R8 | Manager | Đóng ca có chứng từ trả | Tiền mặt kỳ vọng = bán − hoàn; POS Shift Report: Returns / Returns Amount, Total ròng | |
 
