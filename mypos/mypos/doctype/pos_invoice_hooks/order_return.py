@@ -308,8 +308,13 @@ def build_return(invoice, selected, info):
 
 	from ..mypos_option_group.option_resolver import line_surcharge
 
+	from mypos.mypos.api.customer_order_api import _as_user
+
 	original_rows = {r.name: r for r in invoice.items}
-	ret = make_sales_return(invoice.name)
+	# make_sales_return kiểm quyền create POS Invoice của user hiện tại (mapper) -> dựng dưới user thu ngân của ca (cùng user lưu chứng từ).
+	# Quyền trả đơn đã kiểm ở return_api (System Manager theo PERMS chỉ Read POS Invoice nhưng được trả đơn).
+	with _as_user(info["shift"].user):
+		ret = make_sales_return(invoice.name)
 	keep = []
 	for r in ret.items:
 		q = selected.get(r.get("pos_invoice_item"))
