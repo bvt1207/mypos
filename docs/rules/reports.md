@@ -72,9 +72,11 @@ Danh sách Desk dưới Manager (chạy thật): `/app/gl-entry`, `/app/sales-in
   đơn hủy, Total, Cash, Bank / QR, Average = Total / số hóa đơn của nhóm; không có cột Opening / Closing / giờ / thời lượng. Ô tóm tắt và biểu đồ
   theo giờ KHÔNG đổi theo Group By (luôn tính trên toàn bộ ca của bộ lọc). Quyền như chế độ Shift (gộp sau khi lọc POS Profile được phép).
 - **Ô Cashier**: gợi ý qua `get_cashiers` — chỉ user thuộc Applicable for Users hoặc từng mở ca ở POS Profile được xem (theo Branch / POS Profile đang
-  lọc). POS MANAGER chỉ có **Select** trên User (không Read): `/app/user` bị chặn, không đọc được email / SĐT / IP. Select vẫn cho ô Link User chung
-  ở các form khác tra **tên + email** của user ngoài chi nhánh (selfcheck S6 in WARN khi gặp); muốn chặn cả phần này: User Permission loại User
-  theo nhân viên chi nhánh (chưa làm).
+  lọc). POS MANAGER chỉ có **Select** trên User, không Read (Read sẽ mở chi tiết mọi user: email / SĐT / IP — đã thử thật).
+  Đã chạy thật (2026-12-05): Frappe 16.61 cho role **Desk User** (mọi System User) Select trên User SẴN → dù mypos không cấp, Manager vẫn thấy
+  **danh sách tên + họ tên** mọi user (kể cả chi nhánh khác, System Manager; trừ Administrator / Guest) ở `/app/user` và ở ô Link User chung
+  (`search_link`, `user_query`: tên + họ tên). KHÔNG mở được chi tiết user khác (email / SĐT / IP / roles). Selfcheck S6 in WARN khi gặp.
+  Muốn ẩn cả tên: User Permission loại User theo nhân viên chi nhánh (chưa làm).
 - Tiền: Total Amount = tổng `grand_total` (sau CTKM + phụ thu, trước làm tròn); Cash = thanh toán Mode of Payment loại Cash − `change_amount`;
   Bank / QR = mọi loại khác. Average = Total / số hóa đơn.
 - Biểu đồ: cột số hóa đơn theo giờ 0-23 của `posting_time` (giờ site Asia/Ho_Chi_Minh). Doanh thu theo giờ không vẽ chung trục (cột số hóa đơn sẽ

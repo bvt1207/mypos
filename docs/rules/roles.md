@@ -66,7 +66,7 @@ Không cấp Cancel / Delete / Amend.
 | Product Bundle (0.4.0, chỉ xem định mức) | — | — | R |
 | Stock Entry, Stock Reconciliation (0.4.0) | — | — | S R W C Sub |
 | Bin (0.4.0) | — | — | R |
-| User (0.4.0, chỉ Select — ô Cashier của POS Shift Report; KHÔNG Read: Read mở /app/user, thấy mọi user + email / SĐT / IP) | — | — | S |
+| User (0.4.0, chỉ Select — ô Cashier của POS Shift Report; Frappe đã cho role Desk User Select sẵn; KHÔNG Read: Read mở chi tiết mọi user, email / SĐT / IP) | — | — | S |
 | Promotional Scheme (0.4.0) | — | — | S R W C |
 | Stock Ledger Entry (0.4.0, report) | — | — | R Report |
 | Item: thêm Report (0.4.0, report Stock Projected Qty) | — | — | + Report |

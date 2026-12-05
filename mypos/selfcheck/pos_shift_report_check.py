@@ -15,8 +15,8 @@ def check_pos_shift_report():
 	S3 biểu đồ theo giờ (posting_time) khớp giờ các hóa đơn của A; report_summary có giờ cao điểm.
 	S5 Group By (Day / Cashier / POS Profile / Branch): tổng các nhóm = tổng theo ca; System Manager thấy nhóm A + B, Manager A không thấy B;
 	   ô tóm tắt + biểu đồ vẫn có.
-	S6 quyền User: Manager chỉ Select (không Read / ghi), không mở được danh sách User; ô Cashier (get_cashiers) chỉ thu ngân chi nhánh mình;
-	   WARN nếu ô Link User chung (search_link) cho Manager thấy user chi nhánh khác.
+	S6 quyền User: PERMS chỉ Select; Manager A không đọc / sửa được bản ghi User chi nhánh khác; ô Cashier (get_cashiers) chỉ thu ngân chi nhánh
+	   mình; WARN nếu danh sách / ô Link User chung lộ tên user chi nhánh khác (Select mặc định của role Desk User trong Frappe).
 	S4 quyền: Manager A chỉ thấy ca của A, lọc Branch / POS Profile của B -> lỗi quyền; Manager B ngược lại; Cashier / Kitchen không mở được;
 	   khoảng ngày > 92 ngày -> lỗi.
 	"""
@@ -273,21 +273,29 @@ def check_pos_shift_report():
 		# S6 quyền User: POS MANAGER chỉ Select (không Read / ghi); ô Cashier (get_cashiers) chỉ thu ngân của chi nhánh mình
 		from mypos.mypos.report.pos_shift_report.pos_shift_report import get_cashiers
 
-		def perm(u, ptype):
-			return as_user(u, lambda: bool(frappe.has_permission("User", ptype)))
+		# Frappe 16.61 cho role "Desk User" (mọi System User) Select trên User sẵn -> danh sách tên user luôn hiện; chặn thật ở CẤP BẢN GHI.
+		row = frappe.db.get_value("Custom DocPerm", {"parent": "User", "role": "POS MANAGER", "permlevel": 0},
+			["select", "read", "write", "create", "delete"], as_dict=True) or {}
+		ok(row.get("select") and not any(row.get(p) for p in ("read", "write", "create", "delete")),
+			"S6 PERMS POS MANAGER trên User: chỉ Select (không Read / Write / Create / Delete)", str(row))
 
-		ok(perm(mgr["A"], "select") and not perm(mgr["A"], "read"), "S6 Manager có Select, KHÔNG có Read trên User")
-		ok(not any(perm(mgr["A"], p) for p in ("write", "create", "delete")), "S6 Manager không có quyền ghi / tạo / xóa User")
+		def doc_perm(u, ptype, name):
+			return as_user(u, lambda: bool(frappe.has_permission("User", ptype, doc=name)))
+
+		ok(not doc_perm(mgr["A"], "read", cashier_b) and not doc_perm(mgr["A"], "write", cashier_b),
+			"S6 Manager A không đọc / sửa được bản ghi User của chi nhánh khác")
 
 		def list_users():
 			try:
-				frappe.get_list("User", limit_page_length=5)
-				return True
+				return frappe.get_list("User", pluck="name", limit_page_length=0)
 			except frappe.PermissionError:
 				frappe.clear_last_message()
-				return False
+				return []
 
-		ok(not as_user(mgr["A"], list_users), "S6 Manager không mở được danh sách User (/app/user)")
+		listed = as_user(mgr["A"], list_users)
+		if cashier_b in listed:
+			print(f"WARN S6 danh sách /app/user: Manager A thấy {len(listed)} tên user, gồm chi nhánh khác (quyền Select mặc định của "
+				"role Desk User trong Frappe; chỉ tên, không mở được chi tiết) — docs/rules/reports.md §5")
 		cash_a = {r[0] for r in as_user(mgr["A"], lambda: get_cashiers("User", "", "name", 0, 100, {}))}
 		cash_b = {r[0] for r in as_user(mgr["B"], lambda: get_cashiers("User", "", "name", 0, 100, {}))}
 		ok(cashier_b not in cash_a and cashier_b in cash_b, "S6 ô Cashier: Manager A không thấy thu ngân B, Manager B thấy",

@@ -115,8 +115,8 @@ PERMS = {
 		"Stock Entry": _STOCK_DOC,
 		"Stock Reconciliation": _STOCK_DOC,
 		"Bin": ["read"],
-		# 0.4.0: chỉ Select (không Read) — đủ để giữ giá trị ô Link User (Cashier của POS Shift Report); danh sách gợi ý do
-		# get_cashiers của report lọc theo chi nhánh. Read sẽ mở /app/user: thấy mọi user + email / SĐT / IP (đã thử thật).
+		# 0.4.0: chỉ Select (không Read) — ô Link User (Cashier của POS Shift Report); gợi ý do get_cashiers lọc theo chi nhánh.
+		# Frappe 16.61 đã cho role "Desk User" Select trên User sẵn (dòng này ghi rõ ý định). Read sẽ mở chi tiết mọi user: email / SĐT / IP.
 		"User": ["select"],
 	},
 	# 0.4.0: Admin = System Manager xem đủ 5 report của card Reports. DocPerm chuẩn của ERPNext 16.61 không cho System Manager
