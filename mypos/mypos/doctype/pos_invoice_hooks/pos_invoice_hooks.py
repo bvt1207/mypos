@@ -220,7 +220,12 @@ class PosInvoiceHooks:
             if doc.get("return_against") and frappe.db.exists("POS Invoice", doc.return_against):
                 from .order_return import refresh_original
 
-                refresh_original(doc.return_against, set_kitchen=False)
+                try:
+                    refresh_original(doc.return_against, set_kitchen=False)
+                except Exception:
+                    # Không chặn việc hủy chứng từ trả (vd. site chưa migrate cột mới); ghi lại để đối soát.
+                    frappe.log_error(title="MYPOS: không cập nhật được trạng thái trả của đơn gốc khi hủy chứng từ trả",
+                        message=f"return={doc.name} original={doc.return_against}\n{frappe.get_traceback()}")
             return
         if doc.get("payment_status") != PAYMENT_CANCELLED:
             doc.db_set("payment_status", PAYMENT_CANCELLED, update_modified=False)
