@@ -30,11 +30,14 @@
 - **Tab "Đã trả" = danh sách CHỨNG TỪ TRẢ** (không phải đơn gốc): `pos_api.get_orders(status="returned")` (ca hiện tại + Lịch sử của quản lý),
   `get_orders_shift.returns` + `get_orders_summary.counts.returned` (số đếm cập nhật cùng poll / realtime như các tab khác). Đơn gốc ở
   "Đã thanh toán" với huy hiệu "Đã trả một phần / Đã trả toàn bộ". Không có bộ lọc phụ.
-- Thẻ chứng từ: số chứng từ, giờ trả, tiền hoàn (âm), "Trả cho #<đơn gốc>", người thực hiện (`return_by_name`), Đã in / Chưa in.
-- Chi tiết chứng từ: món đã trả (tên, size, số lượng, thành tiền), tổng hoàn tiền mặt, lý do, người + giờ, đơn tham chiếu (bấm → tab "Đã thanh toán",
-  chọn đơn gốc), trạng thái in, nút In / In lại.
-- Đơn gốc: mỗi dòng chứng từ trả có trạng thái in + nút **"Chi tiết"** → tab "Đã trả", chọn đúng chứng từ. Deep link `/pos/orders?ret=<chứng từ>`
-  (giữ khi tải lại trang).
+- Thẻ chứng từ (gọn, 2026-12-05): dòng 1 "Trả cho #<đơn gốc>" + tiền hoàn (âm); dòng 2 số chứng từ + giờ trả. Không nhãn "Hoàn tiền mặt",
+  không nhãn in, không tên người (xem ở chi tiết).
+- Chi tiết chứng từ: tiêu đề "Phiếu trả #…", dòng phụ giờ trả (MỘT lần) · khách; món đã trả (tên, size, số lượng, thành tiền), tổng hoàn tiền mặt,
+  "Trả cho đơn #<mã ngắn>" (bấm → tab "Đã thanh toán", chọn đơn gốc), lý do, người thực hiện, nút In. Không nhãn Đã in / Chưa in (đơn thường cũng
+  không có); cờ in vẫn ghi ở server (`custom_receipt_printed`, API vẫn trả `custom_receipt_printed` / `receipt_printed` / `printed`).
+- Đơn gốc: mỗi chứng từ trả một dòng "#<chứng từ>  −X  ›", cả dòng bấm được → tab "Đã trả", chọn đúng chứng từ (không nhãn in, không lý do / người).
+  Deep link `/pos/orders?ret=<chứng từ>` (giữ khi tải lại trang).
+- Bố cục: tiêu đề / dòng phụ / dòng thông tin không tràn khung (giá trị co lại, tên dài cắt "…", lý do dài xuống dòng gọn).
 
 **In phiếu trả = y hệt hóa đơn thường** (đã đọc code 2026-12-05):
 
@@ -43,7 +46,7 @@
 | Mở tự động, bắt buộc | `ReceiptModal forced`: không ×, không Esc / bấm nền | Giống |
 | Trước khi bấm In | Không đóng được | Giống |
 | Sau khi bấm In (afterprint) | Có "Bỏ qua in" + xác nhận; in xong → "Đã in … thành công" rồi tự đóng | Giống; ghi `custom_receipt_printed` = 1 (+ giờ / người) qua `return_api.mark_return_printed` |
-| Cờ "đã in" ở server | **Không có** | **Có** (để thẻ / chi tiết hiện Đã in / Chưa in — yêu cầu riêng của tab "Đã trả") |
+| Cờ "đã in" ở server | **Không có** | **Có** (`custom_receipt_printed` + giờ / người in cuối; từ 2026-12-05 không hiện nhãn trên giao diện, chỉ để đối soát trên Desk / API) |
 | In lại | Nút "In" ở chi tiết | Nút "In lại" ở chi tiết; mỗi lần in cập nhật giờ / người in cuối |
 | Chặn đóng ca khi chưa in | **Không** | **Không** (giữ đúng quy tắc đơn thường; selfcheck R18 kiểm) |
 

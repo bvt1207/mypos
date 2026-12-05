@@ -459,7 +459,7 @@ export default function Orders() {
 						<div className="pos-order-grid">
 							{list.map((o) =>
 								o.return_against ? (
-									// Thẻ chứng từ trả (tab "Đã trả"): số chứng từ, giờ trả, tiền hoàn (âm), đơn gốc, người trả, trạng thái in.
+									// Thẻ chứng từ trả (tab "Đã trả"): dòng 1 đơn gốc + tiền hoàn (âm), dòng 2 số chứng từ + giờ. Người trả / lý do: xem chi tiết.
 									<button
 										type="button"
 										key={o.name}
@@ -476,13 +476,6 @@ export default function Orders() {
 											<span className="pos-order-card__no" title={o.name}>
 												{shortOrderNo(o.name)}
 											</span>
-											<span className="pos-tag pos-tag--return">Hoàn tiền mặt</span>
-											{o.custom_receipt_printed ? (
-												<span className="pos-tag pos-tag--printed">Đã in</span>
-											) : (
-												<span className="pos-tag pos-tag--warn">Chưa in</span>
-											)}
-											{o.return_by_name ? <span className="pos-order-card__by">{o.return_by_name}</span> : null}
 											<span className="pos-order-card__time">{formatOrderTime(o.custom_return_at || o.creation, tz)}</span>
 										</div>
 									</button>
@@ -567,15 +560,16 @@ export default function Orders() {
 						// Chi tiết CHỨNG TỪ TRẢ (tab "Đã trả", 0.5.0)
 						<>
 							<div className="pos-order-detail__head">
-								<div>
-									<div className="pos-order-detail__name">Phiếu trả {shortOrderNo(detail.name)}</div>
-									<div className="pos-order-detail__sub">
-										{detail.name} · {formatOrderTime(detail.return_at || detail.creation, tz)} · {customerLabel(detail)}
+								<div className="pos-order-detail__head-main">
+									<div className="pos-order-detail__name" title={detail.name}>
+										Phiếu trả {shortOrderNo(detail.name)}
+									</div>
+									{/* Giờ trả chỉ hiện ở đây (một lần). Mỗi phần không tự ngắt giữa chừng, dài thì cắt "…". */}
+									<div className="pos-order-detail__sub pos-order-detail__sub--return">
+										<span>{formatOrderTime(detail.return_at || detail.creation, tz)}</span>
+										<span className="pos-ellipsis">{customerLabel(detail)}</span>
 									</div>
 								</div>
-								<span className={detail.receipt_printed ? "pos-ok" : "pos-pending"}>
-									{detail.receipt_printed ? "Đã in" : "Chưa in"}
-								</span>
 							</div>
 
 							<div className="pos-order-detail__items">
@@ -611,7 +605,7 @@ export default function Orders() {
 												select(detail.return_against as string);
 											}}
 										>
-											{shortOrderNo(detail.return_against)} ({detail.return_against})
+											{shortOrderNo(detail.return_against)}
 										</button>
 									) : null}
 								</div>
@@ -621,28 +615,14 @@ export default function Orders() {
 								</div>
 								<div>
 									<span>Người thực hiện</span>
-									<strong>
-										{detail.return_by_name || detail.return_by} · {formatOrderTime(detail.return_at || detail.creation, tz)}
-									</strong>
-								</div>
-								<div>
-									<span>Phiếu trả</span>
-									<strong>
-										{detail.receipt_printed
-											? `Đã in${detail.receipt_printed_at ? ` lúc ${formatOrderTime(detail.receipt_printed_at, tz)}` : ""}`
-											: "Chưa in"}
-									</strong>
+									<strong title={detail.return_by}>{detail.return_by_name || detail.return_by}</strong>
 								</div>
 							</div>
 
 							<div className="pos-order-detail__actions">
-								<button
-									type="button"
-									className={detail.receipt_printed ? "pos-btn" : "pos-btn pos-btn--primary"}
-									disabled={busy}
-									onClick={() => setReceipt({ order: detail, forced: false })}
-								>
-									{detail.receipt_printed ? "In lại" : "In"}
+								{/* Như hóa đơn thường: một nút "In" (cờ đã in vẫn ghi ở server sau mỗi lần in, không hiện nhãn). */}
+								<button type="button" className="pos-btn" disabled={busy} onClick={() => setReceipt({ order: detail, forced: false })}>
+									In
 								</button>
 							</div>
 						</>
@@ -740,25 +720,22 @@ export default function Orders() {
 										<span>Đã hoàn tiền mặt</span>
 										<span>−{formatMoney(detail.returned_amount ?? 0, detail.currency)}</span>
 									</div>
+									{/* Mỗi chứng từ trả một dòng gọn, cả dòng bấm được -> tab "Đã trả", chọn đúng chứng từ. */}
 									{detail.returns.map((r) => (
-										<div key={r.name} className="pos-return-entry">
-											<div className="pos-return-entry__top">
-												<span title={r.name}>{shortOrderNo(r.name)}</span>
-												<span>{formatOrderTime(r.at, tz)}</span>
-												<strong>−{formatMoney(r.amount, detail.currency)}</strong>
-												{r.printed ? (
-													<span className="pos-tag pos-tag--printed">Đã in</span>
-												) : (
-													<span className="pos-tag pos-tag--warn">Chưa in</span>
-												)}
-												<button type="button" className="pos-btn pos-btn--ghost" onClick={() => openReturn(r.name)}>
-													Chi tiết
-												</button>
-											</div>
-											<div className="pos-return-entry__meta">
-												{r.reason} · {r.by}
-											</div>
-										</div>
+										<button
+											type="button"
+											key={r.name}
+											className="pos-return-entry"
+											title={r.name}
+											aria-label={`Xem chứng từ trả ${shortOrderNo(r.name)}`}
+											onClick={() => openReturn(r.name)}
+										>
+											<span className="pos-return-entry__no">{shortOrderNo(r.name)}</span>
+											<strong className="pos-return-entry__amount">−{formatMoney(r.amount, detail.currency)}</strong>
+											<span className="pos-return-entry__chevron" aria-hidden="true">
+												›
+											</span>
+										</button>
 									))}
 								</div>
 							) : null}

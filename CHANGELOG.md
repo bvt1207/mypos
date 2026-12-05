@@ -13,10 +13,11 @@ Luồng **trả đơn** ở màn Đơn hàng (/pos). Có **thay đổi hành vi*
   Product Bundle), trả nhiều lần không vượt số đã mua. Chỉ đơn của ca đang mở, chưa gộp; hoàn **chỉ tiền mặt** (Cash của POS Profile) kể cả
   đơn gốc trả QR. Dòng không pha chế luôn trả được; dòng pha chế chỉ khi "Chưa làm" / "Không thực hiện được". Đơn có hàng tặng / đổi điểm chỉ trả
   toàn bộ; giảm hóa đơn phân bổ theo tỷ lệ (lần trả cuối = đã thu − đã hoàn). Chống bấm lặp (request_id), khóa dòng chống tranh chấp với pha chế.
-- Tab **"Đã trả"** ở màn Đơn hàng (ca hiện tại + Lịch sử): danh sách CHỨNG TỪ TRẢ (số chứng từ, giờ, tiền hoàn âm, đơn gốc, người trả,
-  Đã in / Chưa in), số đếm theo ca; chi tiết chứng từ (món, tiền hoàn, lý do, người / giờ, đơn tham chiếu bấm mở được, In / In lại). Trả xong
-  tự chuyển sang tab "Đã trả" và mở **PHIẾU TRẢ HÀNG** bắt buộc in như hóa đơn sau thanh toán; deep link `/pos/orders?ret=<chứng từ>`.
-- Đơn gốc (tab "Đã thanh toán"): huy hiệu "Đã trả một phần / Đã trả toàn bộ", số tiền đã hoàn, từng chứng từ trả (trạng thái in, nút "Chi tiết").
+- Tab **"Đã trả"** ở màn Đơn hàng (ca hiện tại + Lịch sử): danh sách CHỨNG TỪ TRẢ (thẻ gọn: "Trả cho #đơn gốc" + tiền hoàn âm; số chứng từ +
+  giờ), số đếm theo ca; chi tiết chứng từ (món, tiền hoàn, đơn tham chiếu mã ngắn bấm mở được, lý do, người thực hiện, In). Trả xong tự chuyển
+  sang tab "Đã trả" và mở **PHIẾU TRẢ HÀNG** bắt buộc in như hóa đơn sau thanh toán; deep link `/pos/orders?ret=<chứng từ>`. Như hóa đơn thường,
+  giao diện không hiện nhãn Đã in / Chưa in (cờ in vẫn lưu ở server).
+- Đơn gốc (tab "Đã thanh toán"): huy hiệu "Đã trả một phần / Đã trả toàn bộ", số tiền đã hoàn, mỗi chứng từ trả một dòng "#… −X ›" bấm được.
 - API: `pos_api.get_orders(status="returned")`, `get_orders_shift.returns`, `get_orders_summary.counts.returned`,
   `return_api.mark_return_printed`; Custom Field `custom_receipt_printed` / `_at` / `_by`.
 - Custom Field POS Invoice: `custom_return_state`, `custom_returned_amount`, `custom_return_reason`, `custom_return_by`, `custom_return_at`,

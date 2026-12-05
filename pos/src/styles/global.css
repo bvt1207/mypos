@@ -184,22 +184,12 @@ body {
 	color: var(--pos-error);
 }
 
-.pos-tag--printed {
-	background: var(--pos-success-soft);
-	color: var(--pos-success);
-}
-
 .pos-order-card--return {
 	border-left: 3px solid var(--pos-error);
 }
 
 .pos-order-card__price--return {
 	color: var(--pos-error);
-}
-
-.pos-order-card__by {
-	font-size: 12px;
-	color: var(--pos-text-muted);
 }
 
 .pos-order-detail__total--return strong {
@@ -218,11 +208,28 @@ body {
 .pos-return-info > div {
 	display: flex;
 	justify-content: space-between;
+	align-items: baseline;
 	gap: 12px;
+	min-width: 0;
 }
 
+/* Nhãn cố định một dòng; giá trị co lại: lý do dài xuống dòng gọn (không tràn), tên người dài cắt "…". */
 .pos-return-info > div > span {
+	flex-shrink: 0;
+	white-space: nowrap;
 	color: var(--pos-text-muted);
+}
+
+.pos-return-info > div > strong {
+	min-width: 0;
+	text-align: right;
+	overflow-wrap: anywhere;
+}
+
+.pos-return-info > div > strong[title] {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .pos-link {
@@ -257,32 +264,74 @@ body {
 	border-top: 1px dashed var(--pos-border);
 }
 
+/* Dòng chứng từ trả trong chi tiết đơn gốc: "#00529   −20.000 VND  ›", cả dòng là một nút (vùng chạm >= 44px). */
 .pos-return-entry {
-	padding: 6px 10px;
-	border-radius: var(--pos-radius);
-	background: var(--pos-surface-alt);
-}
-
-.pos-return-entry__top {
 	display: flex;
 	align-items: center;
 	gap: 10px;
+	width: 100%;
+	min-height: 44px;
+	padding: 0 10px;
+	border: none;
+	border-radius: var(--pos-radius);
+	background: var(--pos-surface-alt);
+	color: inherit;
+	font: inherit;
 	font-size: 13px;
+	text-align: left;
+	cursor: pointer;
 }
 
-.pos-return-entry__top strong {
+.pos-return-entry:hover,
+.pos-return-entry:focus-visible {
+	background: var(--pos-error-soft);
+}
+
+.pos-return-entry__no {
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.pos-return-entry__amount {
 	margin-left: auto;
 	color: var(--pos-error);
+	white-space: nowrap;
 }
 
-.pos-return-entry__top .pos-btn {
-	min-height: 32px;
-	padding: 0 10px;
-}
-
-.pos-return-entry__meta {
-	font-size: 12px;
+.pos-return-entry__chevron {
+	font-size: 18px;
+	line-height: 1;
 	color: var(--pos-text-muted);
+}
+
+/* Tiêu đề chi tiết chứng từ trả: không tràn khung (giờ + tên khách cùng một dòng, tên dài cắt "…"). */
+.pos-order-detail__head-main {
+	min-width: 0;
+	flex: 1;
+}
+
+.pos-order-detail__head-main .pos-order-detail__name {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.pos-order-detail__sub--return {
+	display: flex;
+	gap: 6px;
+	min-width: 0;
+	white-space: nowrap;
+}
+
+.pos-order-detail__sub--return > span + span::before {
+	content: "·";
+	margin-right: 6px;
+}
+
+.pos-ellipsis {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .pos-modal--return {
