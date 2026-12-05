@@ -23,9 +23,9 @@ Nguyên tắc không được vi phạm:
    Sidebar "MYPOS" sau lọc quyền, Sidebar xếp Admin, Manager, Cashier, Kitchen). Rail trái: Dock `mypos/dock/mypos/mypos.json` MỘT dòng
    Sidebar "MYPOS"; lọc role chỉ ở mục Workspace của Sidebar (mục DocType / URL không lọc role → không đưa vào Sidebar). Không dùng Desktop Icon.
 
-## Trạng thái (2026-12-04, bản 0.4.0)
+## Trạng thái (2026-12-05, bản 0.5.0)
 
-- Chạy trên frappe / erpnext **16.61.0** (yêu cầu `>=16.50, <17`, không cần HRMS). Bộ selfcheck **34 test PASS** (bản 0.4.0, Van báo Pass 2026-12-04; 31/31 bản 0.3.0 ngày 2026-11-29; bản 0.3.1 Van báo Pass 2026-11-30; trước 25/25, 23/23, 22/22) trên site mới
+- Chạy trên frappe / erpnext **16.61.0** (yêu cầu `>=16.50, <17`, không cần HRMS). Bộ selfcheck **36 test PASS** (bản 0.5.0, Van báo Pass 2026-12-05; 34 bản 0.4.0 ngày 2026-12-04; 31/31 bản 0.3.0 ngày 2026-11-29; bản 0.3.1 Van báo Pass 2026-11-30; trước 25/25, 23/23, 22/22) trên site mới
   (`mypos.selfcheck.check_everything.check_everything`), gồm 16 test ghi dữ liệu chạy trên "quán thử" `ZZTEST-*` tự dựng / tự dọn.
 - Sửa cho ERPNext 16.61: tự mở ca điền `balance_details` (`docs/rules/roles.md` §2b); giữ CTKM theo tổng qty mỗi mã khi lưu đơn bằng hook
   `validate` của POS Invoice (`docs/rules/options.md` §7).
@@ -45,8 +45,13 @@ Nguyên tắc không được vi phạm:
 - 2026-12-04 (0.4.0, Van báo Pass trên bench DEV, gồm 34 selfcheck): POS Shift Report + card Reports (6 report) cho Manager / Admin, Custom Role + PERMS, report bọc Branch Stock Projected Qty (hiển thị "Stock Projected Qty"), Manager chỉ
   POS MANAGER + User Permission theo chi nhánh (`docs/rules/reports.md`, `roles.md` §1); `report_access_check`, `pos_shift_report_check` → 34 test.
 - 2026-12-05 (vẫn 0.4.0, sau tag): POS Shift Report Group By + ô Cashier theo chi nhánh; POS MANAGER chỉ Select trên User; setup quyền không còn tự
-  bật Read cho dòng mới (`PERMS_REVOKE` tắt Read POS MANAGER / User). Van báo Pass.
-- Tồn đọng đã biết: MYPOS Menu tra giá cố định VND (`docs/rules/menu.md` §2); role POS DISPLAY cho TV `/pos/status` (`docs/rules/order_status.md` §6);
+  bật Read cho dòng mới (`PERMS_REVOKE` tắt Read POS MANAGER / User). Van báo Pass. Cùng ngày: khuyến mãi giảm trên cả hóa đơn tính từ xem trước
+  (`docs/rules/options.md` §10). Ranh giới 0.4.0 = commit `cd20895`.
+- 2026-12-05 (0.5.0, Van báo Pass): **trả đơn** ở màn Đơn hàng — POS CASHIER + quản lý (POS KITCHEN không), chỉ ca đang mở, hoàn CHỈ tiền mặt, theo dòng
+  (món pha chế chỉ khi Chưa làm / Không thực hiện được), hàng tặng / đổi điểm chỉ trả toàn bộ, chặn chứng từ trả ngoài MYPOS; tab **"Đã trả"** (chứng từ trả),
+  phiếu trả bắt buộc in như hóa đơn; POS Shift Report cột Returns; `return_order_check` → 36 test (`docs/rules/returns.md`, `CHANGELOG.md`).
+  Nâng cấp: migrate + clear-cache + npm run build + bench build + restart; POS Profile phải có mode Cash.
+- Tồn đọng đã biết: Sales Invoice trả thẳng (CASHIER / MANAGER có create + submit Sales Invoice) chưa chặn (`docs/rules/returns.md` §5); MYPOS Menu tra giá cố định VND (`docs/rules/menu.md` §2); role POS DISPLAY cho TV `/pos/status` (`docs/rules/order_status.md` §6);
   sửa dòng rồi Submit thẳng trên Desk (không Save) có thể bị ERPNext tính CTKM theo dòng (`docs/rules/options.md` §7).
 
 ## Sau mỗi thay đổi
