@@ -59,7 +59,7 @@ Nguyên tắc không được vi phạm:
   Cùng ngày (Van báo Pass): workspace MYPOS Manager có Loyalty Program — Manager chỉ xem (S R sẵn có, không W / C), `purchase_access_check` P10.
 - 2026-12-06 (vẫn 0.5.0): chỉ dùng 3 role POS, không role đính kèm; POS MANAGER tick Allow Modules Stock, Buying, Accounting, MYPOS (`docs/rules/roles.md` §1).
   MYPOS Menu / Menu Item bỏ quyền role `Manager`, `Sales User` (JSON + `PERMS_DROP_ROLES` xóa dòng Custom DocPerm khi migrate); `menu_perm_check` → 38 test.
-  Nâng cấp: migrate + clear-cache.
+  Nâng cấp: migrate + clear-cache. Van báo Pass 38/38 (2026-12-06).
 - Tồn đọng đã biết: Sales Invoice trả thẳng (CASHIER / MANAGER có create + submit Sales Invoice) chưa chặn (`docs/rules/returns.md` §5); MYPOS Menu tra giá cố định VND (`docs/rules/menu.md` §2); role POS DISPLAY cho TV `/pos/status` (`docs/rules/order_status.md` §6);
   sửa dòng rồi Submit thẳng trên Desk (không Save) có thể bị ERPNext tính CTKM theo dòng (`docs/rules/options.md` §7).
 
