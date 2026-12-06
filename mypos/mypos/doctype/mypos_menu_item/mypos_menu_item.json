@@ -2,7 +2,7 @@
 	"doctype": "DocType",
 	"name": "MYPOS Menu Item",
 	"module": "MYPOS",
-	"modified": "2026-11-29 09:00:00.000000",
+	"modified": "2026-12-06 10:00:00.000000",
 	"istable": 1,
 	"issingle": 0,
 	"fields": [
@@ -60,26 +60,6 @@
 	"permissions": [
 		{
 			"role": "System Manager",
-			"read": 1,
-			"write": 1,
-			"create": 1,
-			"delete": 1,
-			"submit": 0,
-			"cancel": 0,
-			"amend": 0
-		},
-		{
-			"role": "Manager",
-			"read": 1,
-			"write": 1,
-			"create": 1,
-			"delete": 1,
-			"submit": 0,
-			"cancel": 0,
-			"amend": 0
-		},
-		{
-			"role": "Sales User",
 			"read": 1,
 			"write": 1,
 			"create": 1,

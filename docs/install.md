@@ -56,8 +56,9 @@ Không có dữ liệu mẫu trong code. Mọi mục dưới đây nhập trên 
 3. [ ] **Customer khách vãng lai**: Customer Group Individual, không SĐT, không Loyalty Program (`docs/rules/pos_profile.md` §5).
 4. [ ] **POS Profile** (mỗi Branch đúng 1 profile đang bật): `company`, `warehouse`, `selling_price_list`, `currency`, **`branch`**,
    `custom_walk_in_customer`, Payments (2 mode ở bước 1), `income_account` (phụ thu topping).
-5. [ ] **User + Role**: thu ngân `POS CASHIER`; pha chế `POS KITCHEN`; quản lý `POS MANAGER` (+ `Sales User`, `Sales Manager`, `Stock User`,
-   `Auditor` nếu cần, `docs/rules/roles.md` §1). Tài khoản TV `/pos/status`: POS KITCHEN riêng.
+5. [ ] **User + Role**: thu ngân `POS CASHIER`; pha chế `POS KITCHEN`; quản lý `POS MANAGER` — mỗi user một role, **không gán role đính kèm**
+   (quyền đã đủ trong `PERMS`). Quản lý: tick Allow Modules **Stock, Buying, Accounting, MYPOS** (`docs/rules/roles.md` §1).
+   Tài khoản TV `/pos/status`: POS KITCHEN riêng.
 6. [ ] **POS Profile → Applicable for Users**: mọi thu ngân, quản lý bán hàng **và mọi tài khoản pha chế**; mỗi user `default` ở đúng 1 profile.
    Nhiều chi nhánh: User Permission `POS Profile` cho từng quản lý.
 7. [ ] **MYPOS Menu** cùng Price List của POS Profile; **MYPOS Option Group** (đường / đá / topping) nếu dùng (`docs/rules/options.md` §6).

@@ -19,6 +19,7 @@ Quy ước mỗi script:
 | **Chỉ đọc** | `apps_screen_check.check_apps_screen` (user có sẵn; thiếu user cho role → SKIP role đó) | Không |
 | | `sidebar_check.check_sidebar` (gồm thứ tự Admin, Manager, Cashier, Kitchen) | Không |
 | | `workspace_shortcut_check.check_workspace_shortcuts` | Không |
+| | `menu_perm_check.check_menu_perms` (2026-12-06: MYPOS Menu / Menu Item không còn quyền Manager / Sales User; 3 role POS + System Manager đủ quyền; chạy sau migrate) | Không |
 | **Ghi, chỉ user tạm** | `apps_screen_roles_check.check_apps_screen_roles` (ô MYPOS + điểm đến theo từng role) | Không |
 | | `kitchen_desk_check.check_kitchen_desk` (KITCHEN vào Desk, chặn API bán hàng) | Không |
 | | `dock_check.check_dock` (0.3.1: Dock "mypos" khớp file, rail + Sidebar MYPOS theo từng role) | Không |
@@ -55,7 +56,7 @@ R19 tab "Đã trả": mã chứng từ trả về, danh sách chỉ chứng từ
 | | `purchase_access_check.check_purchase_access` (0.5.0: mua hàng P1–P9 — ma trận quyền Custom DocPerm (cancel / amend chỉ PO, không delete), chuỗi PO → PR → PI → Payment Entry của Manager A / B + hook đầu phiếu, chặn kho / Cost Center / tài khoản / Mode of Payment chi nhánh khác, Manager 2 kho thiếu kho đầu phiếu, không thấy / không mở chứng từ mua + Stock Entry chi nhánh khác, cancel + amend PO, Purchase Order Analysis theo chi nhánh, Loyalty Point Entry theo chi nhánh, workspace, System Manager đọc được; WARN: phiếu trống đầu phiếu do Admin tạo / có sẵn trên site) | 2 quán thử + kho / Cost Center / TK / Mode of Payment / NCC / món tạm + user tạm |
 | Công cụ | `test_shop.zz_test_shop` (dựng / dọn / liệt kê quán thử), `check_everything.check_everything` (chạy gộp) | — |
 
-Tổng: 1 điều kiện nền + 3 chỉ đọc + 4 ghi không cần quán + 29 ghi quán thử = 37 test (0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
+Tổng: 1 điều kiện nền + 4 chỉ đọc + 4 ghi không cần quán + 29 ghi quán thử = 38 test (2026-12-06: thêm `menu_perm_check`; 0.2.0: thêm `payment_mode_check`, `sepay_hmac_check`,
 `remove_api_key_patch_check`; 0.3.0: thêm 6 test tồn kho / Gửi pha chế; 0.3.1: `desktop_icon_check` → `dock_check`; 2026-12-04: thêm `gift_name_check`; 0.4.0: thêm `report_access_check`, `pos_shift_report_check`;
 0.5.0: thêm `return_order_check`, `pos_shift_report_check` kiểm thêm cột Returns; bổ sung: `purchase_access_check`, `pos_shift_report_check` S7 dòng Total).
 
@@ -139,6 +140,7 @@ Dữ liệu ghi trong console không tự commit; các script tự commit / roll
 | `check_apps_screen` | PASS phần hook / Administrator / Guest; SKIP role chưa có user | PASS |
 | `check_sidebar` | PASS (gồm thứ tự) | PASS |
 | `check_workspace_shortcuts` | PASS | PASS |
+| `check_menu_perms` | PASS (sau migrate) | PASS |
 | `check_apps_screen_roles` | PASS (user tạm, không cần dữ liệu) | PASS |
 | `check_kitchen_desk` | PASS | PASS |
 | `check_dock` | PASS (user tạm, không cần dữ liệu) | PASS |

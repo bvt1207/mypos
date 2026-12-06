@@ -25,6 +25,8 @@ def check_everything(include_write=True, only=None):
 		("apps_screen_check", "check_apps_screen"),
 		("sidebar_check", "check_sidebar"),
 		("workspace_shortcut_check", "check_workspace_shortcuts"),
+		# 2026-12-06: MYPOS Menu không còn quyền role thừa Manager / Sales User (PERMS_DROP_ROLES)
+		("menu_perm_check", "check_menu_perms"),
 	]
 	WRITE_NO_SHOP = [
 		("apps_screen_roles_check", "check_apps_screen_roles"),

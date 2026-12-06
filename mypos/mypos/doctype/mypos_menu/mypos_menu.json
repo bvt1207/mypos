@@ -4,7 +4,7 @@
   "name": "MYPOS Menu",
   "autoname": "field:menu_name",
   "module": "MYPOS",
-  "modified": "2026-11-15 12:00:00.000000",
+  "modified": "2026-12-06 10:00:00.000000",
   "istable": 0,
   "issingle": 0,
   "fields": [
@@ -48,26 +48,6 @@
   "permissions": [
     {
       "role": "System Manager",
-      "read": 1,
-      "write": 1,
-      "create": 1,
-      "delete": 1,
-      "submit": 0,
-      "cancel": 0,
-      "amend": 0
-    },
-    {
-      "role": "Manager",
-      "read": 1,
-      "write": 1,
-      "create": 1,
-      "delete": 1,
-      "submit": 0,
-      "cancel": 0,
-      "amend": 0
-    },
-    {
-      "role": "Sales User",
       "read": 1,
       "write": 1,
       "create": 1,

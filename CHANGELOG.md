@@ -3,6 +3,20 @@
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/); số phiên bản theo [SemVer](https://semver.org/lang/vi/)
 (trước 1.0.0: tăng số giữa khi có thay đổi phá vỡ tương thích).
 
+## [Unreleased]
+
+### Changed
+- Chỉ dùng 3 role `POS CASHIER` / `POS KITCHEN` / `POS MANAGER`, không gán role ERPNext đính kèm; user POS MANAGER tick Allow Modules Stock, Buying,
+  Accounting, MYPOS (`docs/rules/roles.md` §1, `docs/install.md`).
+- MYPOS Menu / MYPOS Menu Item: bỏ quyền role `Manager`, `Sales User` khỏi DocPerm (JSON); `mypos/setup/roles.py::PERMS_DROP_ROLES` xóa 2 dòng Custom
+  DocPerm tương ứng trên site cũ khi migrate (idempotent).
+
+### Added
+- Selfcheck chỉ đọc `menu_perm_check` → 38 test.
+
+### Upgrade
+- `bench --site <site> migrate` → `bench --site <site> clear-cache` → khởi động lại bench (roles.py đổi).
+
 ## [0.5.0] — 2026-12-05
 
 Luồng **trả đơn** ở màn Đơn hàng (/pos). Có **thay đổi hành vi** (chặn tạo chứng từ trả ngoài MYPOS) — đọc "Nâng cấp".

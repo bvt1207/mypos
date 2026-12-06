@@ -15,11 +15,18 @@
 như các role khác. Quyền vẫn tối thiểu: chỉ Read `MYPOS Menu`, `MYPOS Buzzer`, `MYPOS Option Group` (§2); API bán
 hàng bị chặn ở backend (§8). `role.json` + `ROLES` đặt sẵn 1.
 
-**Từ 0.4.0 (2026-12-04): user Manager CHỈ có role `POS MANAGER`.** Trước đây gán kèm `Auditor`, `Sales User`, `Sales Manager`, `Stock User`
-— các role này cộng thêm quyền trên ~130 DocType và ~137 report (đã đo thật), trái nguyên tắc "Manager chỉ mở report được cấp".
-Quyền Manager cần dùng nay nằm trong `PERMS` (§2: danh mục tra cứu, Pricing Rule / Promotional Scheme, kho, report).
-Code app KHÔNG tự gỡ role khỏi user. Site đang có Manager với 4 role trên: quản trị gỡ tay (User → Roles → bỏ chọn 4 role → Save);
-user thử của seed: `tools/seed` s24 tự gỡ.
+**Không gán role đính kèm cho bất kỳ role nào (chốt 2026-12-06).** Mỗi user chỉ có MỘT trong 3 role `POS CASHIER` / `POS KITCHEN` /
+`POS MANAGER`; không gán thêm role ERPNext nào (`Auditor`, `Sales User`, `Sales Manager`, `Stock User`...). Mọi DocType cần dùng đã cấp trong
+`PERMS` (§2: danh mục tra cứu, Pricing Rule / Promotional Scheme, kho, report, mua hàng).
+Lịch sử: trước 0.4.0 Manager được gán kèm 4 role trên — cộng thêm quyền trên ~130 DocType và ~137 report (đã đo thật). Code app KHÔNG tự gỡ
+role khỏi user: site còn user mang các role đó thì quản trị gỡ tay (User → Roles → bỏ chọn → Save).
+
+**Tạo user — Allow Modules** (User → Settings → Allow Modules / Modules):
+
+| Role | Module cần tick |
+|---|---|
+| POS MANAGER | Stock, Buying, Accounting, MYPOS |
+| POS CASHIER, POS KITCHEN | (không ghi quy định riêng) |
 
 **User Permission bắt buộc cho mỗi Manager** (thiếu dòng nào → report / danh sách tương ứng hiện dữ liệu MỌI chi nhánh; selfcheck
 `report_access_check` R5 in WARN). Seed s26 tạo cho user thử; Manager thật: tạo tay trên Desk → User Permission:
@@ -159,6 +166,10 @@ Nguồn sự thật là `PERMS` trong patch; sửa bảng này thì sửa cả p
   dòng trùng — dòng trùng chỉ được in cảnh báo), không đụng DocType ngoài `PERMS`, không đụng User Permission. Không thiếu gì → không ghi DB.
 - Ngoại lệ (2026-12-05): `PERMS_REVOKE` tắt đúng các cờ do lỗi cũ bật. Trước đó dòng mới luôn tạo kèm Read (`add_permission` mặc định
   "read") nên POS MANAGER có Read trên User (S6 FAIL); nay dòng mới tạo với quyền đầu tiên của `PERMS`, migrate tắt Read đó.
+- Ngoại lệ (2026-12-06): `PERMS_DROP_ROLES` XÓA dòng Custom DocPerm của role không thuộc MYPOS: `MYPOS Menu` / `Manager`, `Sales User`. Hai role này
+  từng nằm trong DocPerm của file JSON (MYPOS Menu, MYPOS Menu Item — đã bỏ khỏi JSON, chỉ còn System Manager); `setup_custom_perms` đã chép sang
+  Custom DocPerm trên site cũ nên sửa JSON không đủ. Code MYPOS không dựa vào 2 role này (menu đọc phía server). Idempotent: không còn dòng → không
+  ghi DB. Kiểm: `selfcheck/menu_perm_check.py` (chỉ đọc, chạy sau migrate).
 - Chạy tay: `bench --site <site> execute mypos.setup.roles.setup_roles_and_permissions` (kết quả in ra terminal: dòng `[mypos_roles] …`).
 
 ## 4. Quy tắc module
@@ -183,7 +194,7 @@ khi `has_app_permission` = False). Desktop Icon đã bỏ (0.3.1). Chi tiết: `
 
 - Không cấp thêm quyền DocType nào (`PERMS` không đổi). Link thiếu quyền Read tự ẩn. Loyalty Program: MANAGER chỉ Select + Read, có link ở
   workspace Manager từ 2026-12-05 (trước đó chỉ Admin);
-  Pricing Rule / Promotional Scheme chỉ hiện khi user MANAGER được gán thêm `Sales Manager` (§1).
+  Pricing Rule / Promotional Scheme: POS MANAGER có S R W C trong `PERMS` (từ 0.4.0) → link hiện, không cần role đính kèm (§1).
 - User có role `Workspace Manager` thấy mọi workspace (Frappe), kể cả workspace không thuộc vai trò.
 - Không đặt `Role.home_page` (quyết định chủ dự án 2026-11-25: dễ xung đột khi user nhiều role).
 
@@ -251,7 +262,7 @@ khi `has_app_permission` = False). Desktop Icon đã bỏ (0.3.1). Chi tiết: `
 - Toast "Đã báo quầy …" ở màn Pha chế chỉ hiện trên máy bấm nút; máy thu ngân nhận thông báo sau tối đa 15 giây (poll).
 - KITCHEN không thấy tab "Đã làm": bấm "Đã làm" xong đơn biến mất khỏi màn hình họ cho tới khi giao món.
 
-## 8. Phân quyền các API còn lại — CHƯA làm (task sau, dùng `frappe.only_for`)
+## 8. Phân quyền API whitelisted — trạng thái từng hàm (dòng chưa ghi "ĐÃ LÀM" = chưa kiểm role, task sau)
 
 API hiện dùng `frappe.get_all` / `ignore_permissions=True` nên role chưa chặn được việc gọi API.
 
@@ -278,7 +289,7 @@ API hiện dùng `frappe.get_all` / `ignore_permissions=True` nên role chưa ch
 | `pos_api.resolve_open_order` | **ĐÃ LÀM** (2026-11-20): `_require_sale_role` (§2d); đơn đã gộp chỉ manager. `resolve_open_orders`, `force_close_shift` đã bỏ 2026-11-23 |
 | `pos_invoice_hooks.get_status_board_orders` | KITCHEN, CASHIER, MANAGER |
 | `sepay.generate_qr_for_invoice` | CASHIER, MANAGER |
-| `sepay.sepay_webhook` | Guest (giữ) — đã xác thực API key Branch (2026-11-14, `order-qr.md` §3) |
+| `sepay.sepay_webhook` | Guest (giữ) — xác thực chữ ký **HMAC-SHA256** (`X-SePay-Signature` / `X-SePay-Timestamp`, secret `Branch.sepay_webhook_secret`, từ 0.2.0; `sepay.md` §1) |
 | `customer_display_api.*` | **ĐÃ LÀM** (2026-11-24): `_require_sale_role`, chỉ trạng thái của chính user + POS Profile của người gọi (`customer_display.md`) |
 | `customer_order_api.*` | Guest — kiểm tra token phiên khách, không dùng role (`order-qr.md`) |
 | `order_status_api.*` (màn theo dõi đơn `/pos/status`) | **ĐÃ LÀM** (2026-11-27, test Pass `c4ee619`): `_require_pos_role` (KITCHEN, CASHIER, MANAGER); Cashier / Kitchen chỉ profile mình thuộc (`require_membership`), quản lý chọn profile; chỉ đọc, dữ liệu rút gọn (`order_status.md`) |

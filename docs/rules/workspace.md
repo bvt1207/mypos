@@ -27,7 +27,7 @@ trước 15 / 24; quyền mở report: `reports.md`); Workspace Shortcut 3 / 2 /
 - **Quy tắc hiển thị (đã đọc mã Frappe v16.49 / v16.61):** workspace hiện khi module hiển thị với user (Read ít nhất 1 DocType module,
   roles.md §4) VÀ user có một role trong `roles`. Mọi workspace giới hạn role đều kèm `System Manager` (Administrator có mọi role).
   User có role `Workspace Manager` thấy MỌI workspace (không dùng user đó để test). Link DocType trong card ẩn khi thiếu quyền Read
-  (vd. Pricing Rule / Promotional Scheme chỉ hiện cho MANAGER có thêm Sales Manager). Loyalty Program: từ 2026-12-05 có ở cả Manager (chỉ xem,
+  (Pricing Rule / Promotional Scheme hiện cho POS MANAGER nhờ quyền trong `PERMS`, không cần role đính kèm). Loyalty Program: từ 2026-12-05 có ở cả Manager (chỉ xem,
   POS MANAGER S R) và Admin — thay quyết định D4 cũ "chỉ Admin".
 - **Shortcut màn hình:** "Order Status" → `/pos/status` (màn theo dõi đơn treo TV, `order_status.md`) đứng cuối nhóm shortcut
   ở mọi workspace MYPOS. Nhãn shortcut không lặp tiền tố "MYPOS" (đã nằm trong workspace MYPOS; nhãn dài bị Desk cắt chữ): "Kitchen Screen",

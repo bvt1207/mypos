@@ -169,6 +169,14 @@ PERMS_REVOKE = {
 	MANAGER: {"User": ["read"]},
 }
 
+# Dòng Custom DocPerm phải XÓA (ngoại lệ thứ hai của quy tắc "chỉ thêm", 2026-12-06): role không thuộc MYPOS từng nằm trong DocPerm
+# chuẩn của file JSON (MYPOS Menu: "Manager", "Sales User" — đã bỏ khỏi JSON). setup_custom_perms đã chép chúng sang Custom DocPerm trên
+# site cũ, nên sửa JSON không đủ. Quyết định: chỉ dùng 3 role POS (+ System Manager), không role đính kèm. Code MYPOS không dựa vào 2 role
+# này (/pos, /order, Pha chế đọc menu bằng get_all / get_doc phía server). Chỉ xóa đúng (DocType, role) liệt kê dưới đây.
+PERMS_DROP_ROLES = {
+	"MYPOS Menu": ["Manager", "Sales User"],
+}
+
 
 def _ensure_roles(stats):
 	for role, desk_access in ROLES.items():
@@ -254,6 +262,16 @@ def _ensure_doctype(doctype, stats):
 				stats["flags"] += 1
 				changed = True
 
+	# Xóa dòng Custom DocPerm của role thừa (PERMS_DROP_ROLES); không có dòng -> không ghi DB.
+	for role in PERMS_DROP_ROLES.get(doctype, []):
+		names = frappe.get_all("Custom DocPerm", filters={"parent": doctype, "role": role}, pluck="name")
+		for name in names:
+			frappe.delete_doc("Custom DocPerm", name, ignore_permissions=True, force=True)
+			stats["dropped"] += 1
+			changed = True
+		if names:
+			print(f"[mypos_roles] Đã xóa {len(names)} dòng Custom DocPerm thừa: {doctype} / {role}")
+
 	if changed:
 		frappe.clear_cache(doctype=doctype)
 	return changed
@@ -268,7 +286,7 @@ def _log(title, raise_errors):
 
 def setup_roles_and_permissions(raise_errors=False):
 	"""Bảo đảm 3 role + quyền theo PERMS. Lỗi từng bước: ghi Error Log, đi tiếp (raise_errors=True thì ném lại)."""
-	stats = {"roles": 0, "setup": 0, "rows": 0, "flags": 0, "skipped": 0, "duplicates": 0, "errors": 0}
+	stats = {"roles": 0, "setup": 0, "rows": 0, "flags": 0, "dropped": 0, "skipped": 0, "duplicates": 0, "errors": 0}
 
 	try:
 		_ensure_roles(stats)
@@ -300,6 +318,6 @@ def setup_roles_and_permissions(raise_errors=False):
 
 	print(
 		"[mypos_roles] Role tạo mới: {roles}, DocType chép DocPerm chuẩn: {setup}, dòng Custom DocPerm thêm: {rows}, "
-		"cờ quyền bật: {flags}, DocType bỏ qua: {skipped}, nhóm dòng trùng (chỉ báo): {duplicates}, lỗi: {errors}".format(**stats)
+		"cờ quyền bật / tắt: {flags}, dòng thừa đã xóa: {dropped}, DocType bỏ qua: {skipped}, nhóm dòng trùng (chỉ báo): {duplicates}, lỗi: {errors}".format(**stats)
 	)
 	return stats
